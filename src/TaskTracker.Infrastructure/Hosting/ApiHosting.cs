@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Cors.Infrastructure;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,6 +33,10 @@ public static class ApiHosting
                 options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
         services.AddProblemDetails();
         services.AddHealthChecks();
+
+        // Nothing here uses DataProtection (JWTs are signed with Jwt:SigningKey),
+        // so don't persist keys or warn about it at startup.
+        services.AddDataProtection().UseEphemeralDataProtectionProvider();
         services.AddTaskTrackerCore();
 
         AddJwtAuthentication(services);
