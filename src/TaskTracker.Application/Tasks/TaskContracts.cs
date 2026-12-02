@@ -35,6 +35,13 @@ public sealed class UpdateTaskRequest
     public TaskItemStatus? Status { get; init; }
 
     public DateOnly? DueDate { get; init; }
+
+    /// <summary>
+    /// The task's updatedAt as the client last saw it. When given and the task
+    /// has changed since, the update is refused with 409 instead of silently
+    /// overwriting the other change.
+    /// </summary>
+    public DateTimeOffset? UpdatedAt { get; init; }
 }
 
 public sealed record TaskResponse(

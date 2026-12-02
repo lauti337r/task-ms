@@ -99,7 +99,7 @@ public class TaskRepositoryTests(PostgresContainerFixture postgres)
         await repository.AddAsync(task, Ct);
         var changed = task with { Title = "Done it", Description = null, Status = TaskItemStatus.Done, DueDate = new DateOnly(2026, 6, 1), UpdatedAt = Now.AddHours(1) };
 
-        (await repository.UpdateAsync(changed, Ct)).Should().BeTrue();
+        (await repository.UpdateAsync(changed, task.UpdatedAt, Ct)).Should().BeTrue();
 
         (await repository.GetAsync(alice, task.Id, Ct)).Should().Be(changed);
     }
@@ -114,8 +114,24 @@ public class TaskRepositoryTests(PostgresContainerFixture postgres)
 
         var hijack = task with { UserId = bob, Title = "Hijacked" };
 
-        (await repository.UpdateAsync(hijack, Ct)).Should().BeFalse();
+        (await repository.UpdateAsync(hijack, task.UpdatedAt, Ct)).Should().BeFalse();
         (await repository.GetAsync(alice, task.Id, Ct))!.Title.Should().Be("Write report");
+    }
+
+    [Fact]
+    public async Task UpdateAsync_WhenTaskChangedSinceItWasRead_ReturnsFalseAndKeepsTheOtherChange()
+    {
+        await using var s = await ArrangeAsync();
+        var (repository, alice) = (s.Repository, s.Alice);
+        var task = NewTask(alice);
+        await repository.AddAsync(task, Ct);
+        var otherTab = task with { Status = TaskItemStatus.Done, UpdatedAt = Now.AddMinutes(1) };
+        await repository.UpdateAsync(otherTab, task.UpdatedAt, Ct);
+
+        var stale = task with { Title = "Renamed", UpdatedAt = Now.AddMinutes(2) };
+
+        (await repository.UpdateAsync(stale, task.UpdatedAt, Ct)).Should().BeFalse();
+        (await repository.GetAsync(alice, task.Id, Ct)).Should().Be(otherTab);
     }
 
     [Fact]

@@ -144,6 +144,38 @@ public class TasksApiTests(TasksApiFactory factory) : IClassFixture<TasksApiFact
     }
 
     [Fact]
+    public async Task UpdateTask_WithTheUpdatedAtFromTheLastResponse_Succeeds()
+    {
+        // End to end: the timestamp the API returns must match what PostgreSQL stored.
+        var client = await factory.CreateClientForNewUserAsync();
+        var created = await CreateAsync(client, "Round trip");
+
+        var first = await client.PutAsJsonAsync($"/api/tasks/{created.Id}", new { title = "Once", status = "Todo", updatedAt = created.UpdatedAt }, Ct);
+        var afterFirst = await first.Content.ReadFromJsonAsync<TaskResponse>(TestJson.Options, Ct);
+        var second = await client.PutAsJsonAsync($"/api/tasks/{created.Id}", new { title = "Twice", status = "Done", updatedAt = afterFirst!.UpdatedAt }, Ct);
+
+        first.StatusCode.Should().Be(HttpStatusCode.OK);
+        second.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task UpdateTask_FromAStaleCopy_Returns409AndKeepsTheOtherChange()
+    {
+        var client = await factory.CreateClientForNewUserAsync();
+        var created = await CreateAsync(client, "Two tabs");
+        (await client.PutAsJsonAsync($"/api/tasks/{created.Id}", new { title = "Two tabs", status = "Done", updatedAt = created.UpdatedAt }, Ct))
+            .EnsureSuccessStatusCode();
+
+        var stale = await client.PutAsJsonAsync($"/api/tasks/{created.Id}", new { title = "Renamed", status = "Todo", updatedAt = created.UpdatedAt }, Ct);
+
+        stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await stale.Content.ReadFromJsonAsync<ValidationProblemDetails>(Ct))!.Errors.Should().ContainKey("updatedAt");
+        var current = await client.GetFromJsonAsync<TaskResponse>($"/api/tasks/{created.Id}", TestJson.Options, Ct);
+        current!.Status.Should().Be(Domain.Tasks.TaskItemStatus.Done);
+        current.Title.Should().Be("Two tabs");
+    }
+
+    [Fact]
     public async Task DeleteTask_Returns204ThenTaskIsGone()
     {
         var client = await factory.CreateClientForNewUserAsync();

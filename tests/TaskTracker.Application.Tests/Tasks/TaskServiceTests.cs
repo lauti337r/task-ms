@@ -156,7 +156,7 @@ public class TaskServiceTests
     {
         var existing = ExistingTask();
         _repository.GetAsync(Owner, existing.Id, Ct).Returns(existing);
-        _repository.UpdateAsync(Arg.Any<TaskItem>(), Ct).Returns(true);
+        _repository.UpdateAsync(Arg.Any<TaskItem>(), Arg.Any<DateTimeOffset>(), Ct).Returns(true);
         var request = new UpdateTaskRequest
         {
             Title = " New title ",
@@ -176,7 +176,7 @@ public class TaskServiceTests
             DueDate = ServerToday.AddDays(3),
             UpdatedAt = UtcNow,
         };
-        await _repository.Received(1).UpdateAsync(expected, Ct);
+        await _repository.Received(1).UpdateAsync(expected, existing.UpdatedAt, Ct);
         result.Value.Should().Be(TaskResponse.From(expected));
     }
 
@@ -185,7 +185,7 @@ public class TaskServiceTests
     {
         var overdue = ExistingTask(dueDate: ServerToday.AddDays(-2));
         _repository.GetAsync(Owner, overdue.Id, Ct).Returns(overdue);
-        _repository.UpdateAsync(Arg.Any<TaskItem>(), Ct).Returns(true);
+        _repository.UpdateAsync(Arg.Any<TaskItem>(), Arg.Any<DateTimeOffset>(), Ct).Returns(true);
         var request = new UpdateTaskRequest { Title = "Still late", Status = TaskItemStatus.Done, DueDate = overdue.DueDate };
 
         var result = await _service.UpdateAsync(Owner, overdue.Id, request, Ct);
@@ -204,7 +204,7 @@ public class TaskServiceTests
 
         result.Status.Should().Be(ResultStatus.Invalid);
         result.Errors.Should().ContainKey("dueDate");
-        await _repository.DidNotReceiveWithAnyArgs().UpdateAsync(default!, Ct);
+        await _repository.DidNotReceiveWithAnyArgs().UpdateAsync(default!, default, Ct);
     }
 
     [Fact]
@@ -240,20 +240,80 @@ public class TaskServiceTests
         var result = await _service.UpdateAsync(Owner, Guid.NewGuid(), request, Ct);
 
         result.Status.Should().Be(ResultStatus.NotFound);
-        await _repository.DidNotReceiveWithAnyArgs().UpdateAsync(default!, Ct);
+        await _repository.DidNotReceiveWithAnyArgs().UpdateAsync(default!, default, Ct);
     }
 
     [Fact]
     public async Task UpdateAsync_WhenTaskDeletedMeanwhile_ReturnsNotFound()
     {
         var existing = ExistingTask();
-        _repository.GetAsync(Owner, existing.Id, Ct).Returns(existing);
-        _repository.UpdateAsync(Arg.Any<TaskItem>(), Ct).Returns(false);
+        _repository.GetAsync(Owner, existing.Id, Ct).Returns(existing, (TaskItem?)null);
+        _repository.UpdateAsync(Arg.Any<TaskItem>(), Arg.Any<DateTimeOffset>(), Ct).Returns(false);
         var request = new UpdateTaskRequest { Title = "T", Status = TaskItemStatus.Todo };
 
         var result = await _service.UpdateAsync(Owner, existing.Id, request, Ct);
 
         result.Status.Should().Be(ResultStatus.NotFound);
+    }
+
+    // ---- Lost updates (report B2: a second tab silently undid a change) ----
+
+    [Fact]
+    public async Task UpdateAsync_WithStaleUpdatedAt_ReturnsConflictAndSavesNothing()
+    {
+        var existing = ExistingTask();
+        _repository.GetAsync(Owner, existing.Id, Ct).Returns(existing);
+        var request = new UpdateTaskRequest { Title = "T", Status = TaskItemStatus.Todo, UpdatedAt = existing.UpdatedAt.AddSeconds(-30) };
+
+        var result = await _service.UpdateAsync(Owner, existing.Id, request, Ct);
+
+        result.Status.Should().Be(ResultStatus.Conflict);
+        result.Errors.Should().ContainKey("updatedAt");
+        await _repository.DidNotReceiveWithAnyArgs().UpdateAsync(default!, default, Ct);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_WithCurrentUpdatedAt_Saves()
+    {
+        var existing = ExistingTask();
+        _repository.GetAsync(Owner, existing.Id, Ct).Returns(existing);
+        _repository.UpdateAsync(Arg.Any<TaskItem>(), Arg.Any<DateTimeOffset>(), Ct).Returns(true);
+        var request = new UpdateTaskRequest { Title = "T", Status = TaskItemStatus.Done, UpdatedAt = existing.UpdatedAt.ToOffset(TimeSpan.FromHours(-3)) };
+
+        var result = await _service.UpdateAsync(Owner, existing.Id, request, Ct);
+
+        result.Status.Should().Be(ResultStatus.Ok);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_WhenChangedBetweenReadAndWrite_ReturnsConflict()
+    {
+        var existing = ExistingTask();
+        _repository.GetAsync(Owner, existing.Id, Ct).Returns(existing);
+        _repository.UpdateAsync(Arg.Any<TaskItem>(), Arg.Any<DateTimeOffset>(), Ct).Returns(false);
+        var request = new UpdateTaskRequest { Title = "T", Status = TaskItemStatus.Todo };
+
+        var result = await _service.UpdateAsync(Owner, existing.Id, request, Ct);
+
+        result.Status.Should().Be(ResultStatus.Conflict);
+        result.Errors.Should().ContainKey("updatedAt");
+    }
+
+    [Fact]
+    public async Task Timestamps_AreRoundedToMicroseconds_SoTheyMatchWhatPostgresStores()
+    {
+        // Otherwise the updatedAt in a response never equals the stored one and every next save conflicts.
+        _clock.Advance(TimeSpan.FromTicks(7));
+        var existing = ExistingTask();
+        _repository.GetAsync(Owner, existing.Id, Ct).Returns(existing);
+        _repository.UpdateAsync(Arg.Any<TaskItem>(), Arg.Any<DateTimeOffset>(), Ct).Returns(true);
+
+        var created = await _service.CreateAsync(Owner, new CreateTaskRequest { Title = "T" }, Ct);
+        var updated = await _service.UpdateAsync(Owner, existing.Id, new UpdateTaskRequest { Title = "T", Status = TaskItemStatus.Todo }, Ct);
+
+        created.Value!.CreatedAt.Should().Be(UtcNow);
+        created.Value.UpdatedAt.Should().Be(UtcNow);
+        updated.Value!.UpdatedAt.Should().Be(UtcNow);
     }
 
     // ---- Delete ----

@@ -52,7 +52,7 @@ public sealed class TaskRepository(NpgsqlDataSource dataSource) : ITaskRepositor
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
-    public async Task<bool> UpdateAsync(TaskItem task, CancellationToken cancellationToken)
+    public async Task<bool> UpdateAsync(TaskItem task, DateTimeOffset expectedUpdatedAt, CancellationToken cancellationToken)
     {
         await using var command = dataSource.CreateCommand(
             """

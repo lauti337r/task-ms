@@ -80,7 +80,7 @@ public sealed class TaskService(ITaskRepository tasks, TimeProvider clock) : ITa
         };
 
         // False means it was deleted between the read and the write.
-        return await tasks.UpdateAsync(updated, cancellationToken)
+        return await tasks.UpdateAsync(updated, existing.UpdatedAt, cancellationToken)
             ? Result<TaskResponse>.Success(TaskResponse.From(updated))
             : Result<TaskResponse>.NotFound();
     }
