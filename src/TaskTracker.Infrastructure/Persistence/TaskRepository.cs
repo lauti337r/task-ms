@@ -59,9 +59,10 @@ public sealed class TaskRepository(NpgsqlDataSource dataSource) : ITaskRepositor
             UPDATE tasks
             SET title = @title, description = @description, status = @status,
                 due_date = @due_date, updated_at = @updated_at
-            WHERE id = @id AND user_id = @user_id
+            WHERE id = @id AND user_id = @user_id AND updated_at = @expected_updated_at
             """);
         AddParameters(command, task);
+        command.Parameters.AddWithValue("expected_updated_at", expectedUpdatedAt);
         return await command.ExecuteNonQueryAsync(cancellationToken) == 1;
     }
 

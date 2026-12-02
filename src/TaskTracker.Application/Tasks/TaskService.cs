@@ -35,7 +35,7 @@ public sealed class TaskService(ITaskRepository tasks, TimeProvider clock) : ITa
             return Result<TaskResponse>.Invalid(errors.ToDictionary());
         }
 
-        var now = clock.GetUtcNow();
+        var now = Now();
         var task = new TaskItem(
             Guid.CreateVersion7(now),
             userId,
@@ -58,6 +58,11 @@ public sealed class TaskService(ITaskRepository tasks, TimeProvider clock) : ITa
             return Result<TaskResponse>.NotFound();
         }
 
+        if (request.UpdatedAt is { } seen && seen != existing.UpdatedAt)
+        {
+            return ChangedElsewhere();
+        }
+
         // An overdue task stays editable: the past-date rule only applies to a new date.
         var dueDateChanged = request.DueDate != existing.DueDate;
         var errors = new ValidationErrors()
@@ -76,19 +81,37 @@ public sealed class TaskService(ITaskRepository tasks, TimeProvider clock) : ITa
             Description = TaskRules.NormalizeDescription(request.Description),
             Status = request.Status!.Value,
             DueDate = request.DueDate,
-            UpdatedAt = clock.GetUtcNow(),
+            UpdatedAt = Now(),
         };
 
-        // False means it was deleted between the read and the write.
-        return await tasks.UpdateAsync(updated, existing.UpdatedAt, cancellationToken)
-            ? Result<TaskResponse>.Success(TaskResponse.From(updated))
-            : Result<TaskResponse>.NotFound();
+        if (await tasks.UpdateAsync(updated, existing.UpdatedAt, cancellationToken))
+        {
+            return Result<TaskResponse>.Success(TaskResponse.From(updated));
+        }
+
+        // Changed or deleted between the read and the write.
+        return await tasks.GetAsync(userId, taskId, cancellationToken) is null
+            ? Result<TaskResponse>.NotFound()
+            : ChangedElsewhere();
     }
 
     public async Task<Result> DeleteAsync(Guid userId, Guid taskId, CancellationToken cancellationToken) =>
         await tasks.DeleteAsync(userId, taskId, cancellationToken)
             ? Result.Success()
             : Result.NotFound();
+
+    private static Result<TaskResponse> ChangedElsewhere() =>
+        Result<TaskResponse>.Conflict("updatedAt", "This task was changed somewhere else. Reload to see the latest version.");
+
+    /// <summary>
+    /// The current time rounded down to whole microseconds, the precision PostgreSQL
+    /// stores, so the updatedAt a response carries matches the saved one exactly.
+    /// </summary>
+    private DateTimeOffset Now()
+    {
+        var now = clock.GetUtcNow();
+        return now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));
+    }
 
     /// <summary>Today's date in the server's time zone (DECISIONS.md D7).</summary>
     private DateOnly Today() => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
