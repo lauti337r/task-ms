@@ -1,0 +1,56 @@
+<form class="task-form" novalidate (submit)="onSubmit($event)">
+  <label class="field">
+    <span class="field-label">Title</span>
+    <input data-field="title" autocomplete="off" [formField]="form.title"
+           [attr.aria-invalid]="form.title().touched() && form.title().invalid()" />
+    @if (form.title().touched() && form.title().errors().length) {
+      <span class="field-error">{{ form.title().errors()[0].message }}</span>
+    } @else if (serverErrors()['title']) {
+      <span class="field-error">{{ serverErrors()['title'] }}</span>
+    }
+  </label>
+
+  <label class="field">
+    <span class="field-label">Description <span class="optional">optional</span></span>
+    <textarea data-field="description" rows="3" [formField]="form.description"
+              [attr.aria-invalid]="form.description().touched() && form.description().invalid()"></textarea>
+    @if (form.description().touched() && form.description().errors().length) {
+      <span class="field-error">{{ form.description().errors()[0].message }}</span>
+    } @else if (serverErrors()['description']) {
+      <span class="field-error">{{ serverErrors()['description'] }}</span>
+    }
+  </label>
+
+  <div class="pair">
+    <label class="field">
+      <span class="field-label">Status</span>
+      <select data-field="status" [formField]="form.status">
+        @for (status of statuses; track status) {
+          <option [value]="status">{{ labels[status] }}</option>
+        }
+      </select>
+    </label>
+
+    <label class="field">
+      <span class="field-label">Due date <span class="optional">optional</span></span>
+      <input data-field="dueDate" type="date" [formField]="form.dueDate"
+             [attr.aria-invalid]="form.dueDate().touched() && form.dueDate().invalid()" />
+      @if (form.dueDate().touched() && form.dueDate().errors().length) {
+        <span class="field-error">{{ form.dueDate().errors()[0].message }}</span>
+      } @else if (serverErrors()['dueDate']) {
+        <span class="field-error">{{ serverErrors()['dueDate'] }}</span>
+      }
+    </label>
+  </div>
+
+  @if (error()) {
+    <p class="form-error" role="alert">{{ error() }}</p>
+  }
+
+  <div class="form-actions">
+    <button class="button primary" type="submit" [disabled]="busy()">
+      {{ editing() ? 'Save changes' : 'Add task' }}
+    </button>
+    <button class="button quiet" type="button" data-action="cancel" (click)="cancelled.emit()">Cancel</button>
+  </div>
+</form>

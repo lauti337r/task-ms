@@ -1,6 +1,14 @@
 # syntax=docker/dockerfile:1
 # Build context: repository root (see docker-compose.yml).
 
+# ---- build the Angular app ----
+FROM node:24-alpine AS client
+WORKDIR /client
+COPY client/package.json client/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY client/ ./
+RUN npx ng build --configuration production
+
 # ---- build the MVC host ----
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
@@ -10,10 +18,12 @@ RUN dotnet restore src/TaskTracker.Web/TaskTracker.Web.csproj
 COPY src/TaskTracker.Web/ src/TaskTracker.Web/
 RUN dotnet publish src/TaskTracker.Web/TaskTracker.Web.csproj -c Release -o /app --no-restore
 
-# ---- runtime ----
+# ---- runtime: MVC host + Angular build in wwwroot ----
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
 COPY --from=build /app .
+RUN rm -rf wwwroot
+COPY --from=client /client/dist/client/browser ./wwwroot
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
 USER $APP_UID

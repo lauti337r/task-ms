@@ -1,0 +1,50 @@
+<article class="task" [class.overdue]="overdue()" [class.done]="isDone()" [attr.data-due]="due()">
+  <div class="gutter" aria-hidden="true">
+    @if (date(); as d) {
+      <span class="weekday">{{ d.weekday }}</span>
+      <span class="day">{{ d.day }}</span>
+      <span class="month">{{ d.month }}</span>
+    } @else {
+      <span class="undated">No date</span>
+    }
+  </div>
+
+  <input class="check" type="checkbox" [checked]="isDone()" [disabled]="busy()" (change)="toggleDone()"
+         [attr.aria-label]="(isDone() ? 'Reopen ' : 'Complete ') + task().title" />
+
+  <div class="body">
+    <button class="title" type="button" [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">
+      {{ task().title }}
+    </button>
+    <p class="meta">
+      <span class="status" [attr.data-status]="task().status">{{ statusLabel() }}</span>
+      @if (overdue()) {
+        <span class="flag">Overdue</span>
+      }
+      @if (task().dueDate) {
+        <span class="visually-hidden">Due {{ task().dueDate }}</span>
+      }
+    </p>
+
+    @if (editing()) {
+      <app-task-form [task]="task()" (done)="editing.set(false)" (cancelled)="editing.set(false)" />
+    } @else if (expanded()) {
+      <p class="description">{{ task().description || 'No description.' }}</p>
+    }
+
+    @if (error()) {
+      <p class="form-error" role="alert">{{ error() }}</p>
+    }
+  </div>
+
+  <div class="actions">
+    @if (confirming()) {
+      <span class="confirm-text" role="alert">Delete this task?</span>
+      <button class="button danger" type="button" data-action="confirm-delete" [disabled]="busy()" (click)="confirmDelete()">Delete</button>
+      <button class="button quiet" type="button" data-action="keep" (click)="confirming.set(false)">Keep</button>
+    } @else if (!editing()) {
+      <button class="button quiet" type="button" data-action="edit" [attr.aria-label]="'Edit ' + task().title" (click)="editing.set(true)">Edit</button>
+      <button class="button quiet" type="button" data-action="delete" [attr.aria-label]="'Delete ' + task().title" (click)="confirming.set(true)">Delete</button>
+    }
+  </div>
+</article>

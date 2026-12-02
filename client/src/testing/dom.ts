@@ -21,6 +21,8 @@ export function type(fixture: ComponentFixture<unknown>, selector: string, value
 export function select(fixture: ComponentFixture<unknown>, selector: string, value: string): void {
   const element = query<HTMLSelectElement>(fixture, selector);
   element.value = value;
+  // Browsers fire both when the user picks an option.
+  element.dispatchEvent(new Event('input'));
   element.dispatchEvent(new Event('change'));
 }
 

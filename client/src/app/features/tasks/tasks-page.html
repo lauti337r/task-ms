@@ -1,0 +1,46 @@
+<main class="tasks">
+  <section class="next-up" aria-live="polite">
+    @if (store.nextUp(); as next) {
+      <p class="next-label">Next up</p>
+      <h1 class="next-title">{{ next.title }}</h1>
+      <p class="next-when" [class.late]="next.dueDate! < today">{{ nextUpWhen() }} {{ nextUpDate() }}</p>
+    } @else if (!store.loading()) {
+      <p class="next-label">Next up</p>
+      <h1 class="next-title quiet">Nothing scheduled</h1>
+      <p class="next-when">Give a task a due date and it shows up here.</p>
+    }
+  </section>
+
+  <section class="composer" aria-label="Add a task">
+    @if (adding()) {
+      <app-task-form (done)="adding.set(false)" (cancelled)="adding.set(false)" />
+    } @else {
+      <button class="button primary" type="button" data-action="new-task" (click)="adding.set(true)">New task</button>
+    }
+  </section>
+
+  <nav class="filters" aria-label="Filter by status">
+    @for (filter of filters; track filter.value) {
+      <button type="button" [attr.data-filter]="filter.value" [attr.aria-pressed]="store.filter() === filter.value"
+              (click)="store.filter.set(filter.value)">
+        {{ filter.label }} <span class="count">{{ store.counts()[filter.value] }}</span>
+      </button>
+    }
+  </nav>
+
+  @if (loadError()) {
+    <p class="form-error" role="alert">{{ loadError() }}</p>
+  } @else if (store.loading() && store.tasks().length === 0) {
+    <p class="empty">Loading your tasks…</p>
+  } @else if (store.tasks().length === 0) {
+    <p class="empty">No tasks yet. Add the first thing you need to do.</p>
+  } @else if (store.visible().length === 0) {
+    <p class="empty">No tasks with this status.</p>
+  } @else {
+    <ul class="list">
+      @for (task of store.visible(); track task.id) {
+        <li><app-task-row [task]="task" [today]="today" /></li>
+      }
+    </ul>
+  }
+</main>

@@ -1,0 +1,143 @@
+/* Layout: [date gutter] [checkbox] [body] [actions]. The gutter is the page's one bold element. */
+.task {
+  display: grid;
+  grid-template-columns: 3.5rem auto 1fr auto;
+  gap: 0 1rem;
+  align-items: start;
+  padding: 1rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.gutter {
+  display: grid;
+  justify-items: center;
+  line-height: 1;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.gutter .day {
+  font-size: var(--step-3);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+
+.gutter .weekday,
+.gutter .month {
+  font-size: var(--step--1);
+}
+
+.gutter .undated {
+  font-size: var(--step--1);
+  text-align: center;
+  padding-top: 0.35rem;
+}
+
+[data-due='today'] .gutter .day,
+[data-due='today'] .gutter {
+  color: var(--accent);
+}
+
+.overdue .gutter,
+.overdue .gutter .day {
+  color: var(--overdue);
+}
+
+.check {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.3rem;
+  accent-color: var(--done);
+  cursor: pointer;
+}
+
+.body {
+  min-width: 0;
+}
+
+.title {
+  all: unset;
+  display: block;
+  cursor: pointer;
+  font-size: var(--step-1);
+  font-weight: 500;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.title:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+.done .title {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.35rem 0 0;
+  font-size: var(--step--1);
+}
+
+.status {
+  color: var(--muted);
+}
+
+.status[data-status='InProgress'] {
+  color: var(--progress);
+}
+
+.status[data-status='Done'] {
+  color: var(--done);
+}
+
+.flag {
+  color: var(--overdue);
+  font-weight: 600;
+}
+
+.description {
+  margin: 0.75rem 0 0;
+  max-width: 60ch;
+  white-space: pre-line;
+  color: var(--ink-soft);
+}
+
+app-task-form {
+  display: block;
+  margin-top: 1rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.confirm-text {
+  font-size: var(--step--1);
+  font-weight: 600;
+  margin-right: 0.25rem;
+}
+
+@media (max-width: 40rem) {
+  .task {
+    grid-template-columns: 3rem auto 1fr;
+  }
+
+  .actions {
+    grid-column: 3;
+    justify-content: flex-start;
+    margin-top: 0.5rem;
+    margin-left: -0.6rem;
+  }
+}
