@@ -9,7 +9,6 @@ namespace TaskTracker.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/tasks")]
-[Produces("application/json")]
 public sealed class TasksController(ITaskService tasks) : ResultControllerBase
 {
     [HttpGet]

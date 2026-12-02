@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc;
 using TaskTracker.Application.Tasks;
+using TaskTracker.TestSupport;
 
 namespace TaskTracker.Api.Tests.Integration;
 
@@ -42,7 +43,7 @@ public class TasksApiTests(TasksApiFactory factory) : IClassFixture<TasksApiFact
 
         created.StatusCode.Should().Be(HttpStatusCode.Created);
         created.Headers.Location.Should().NotBeNull();
-        var fetched = await client.GetFromJsonAsync<TaskResponse>(created.Headers.Location, Ct);
+        var fetched = await client.GetFromJsonAsync<TaskResponse>(created.Headers.Location, TestJson.Options, Ct);
         fetched!.Title.Should().Be("Write tests");
         fetched.DueDate.Should().Be(new DateOnly(2099, 1, 31));
     }
@@ -104,7 +105,7 @@ public class TasksApiTests(TasksApiFactory factory) : IClassFixture<TasksApiFact
         var response = await client.PutAsJsonAsync($"/api/tasks/{created.Id}", new { title = "After", status = "Done" }, Ct);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var updated = await response.Content.ReadFromJsonAsync<TaskResponse>(Ct);
+        var updated = await response.Content.ReadFromJsonAsync<TaskResponse>(TestJson.Options, Ct);
         updated!.Title.Should().Be("After");
         updated.Status.Should().Be(Domain.Tasks.TaskItemStatus.Done);
     }
@@ -132,9 +133,9 @@ public class TasksApiTests(TasksApiFactory factory) : IClassFixture<TasksApiFact
         (await intruder.GetAsync($"/api/tasks/{mine.Id}", Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await intruder.PutAsJsonAsync($"/api/tasks/{mine.Id}", new { title = "Mine now", status = "Done" }, Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await intruder.DeleteAsync($"/api/tasks/{mine.Id}", Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await intruder.GetFromJsonAsync<List<TaskResponse>>("/api/tasks", Ct)).Should().BeEmpty();
+        (await intruder.GetFromJsonAsync<List<TaskResponse>>("/api/tasks", TestJson.Options, Ct)).Should().BeEmpty();
 
-        var stillMine = await me.GetFromJsonAsync<TaskResponse>($"/api/tasks/{mine.Id}", Ct);
+        var stillMine = await me.GetFromJsonAsync<TaskResponse>($"/api/tasks/{mine.Id}", TestJson.Options, Ct);
         stillMine!.Title.Should().Be("Private");
     }
 
@@ -143,9 +144,9 @@ public class TasksApiTests(TasksApiFactory factory) : IClassFixture<TasksApiFact
     [Fact]
     public async Task Preflight_FromAllowedOrigin_IsAllowed()
     {
-        var response = await PreflightAsync(TestSupport.TestSettings.AllowedOrigin);
+        var response = await PreflightAsync(TestSettings.AllowedOrigin);
 
-        response.Headers.GetValues("Access-Control-Allow-Origin").Should().Equal(TestSupport.TestSettings.AllowedOrigin);
+        response.Headers.GetValues("Access-Control-Allow-Origin").Should().Equal(TestSettings.AllowedOrigin);
     }
 
     [Fact]
@@ -171,7 +172,7 @@ public class TasksApiTests(TasksApiFactory factory) : IClassFixture<TasksApiFact
     {
         var response = await client.PostAsJsonAsync("/api/tasks", new { title }, Ct);
         response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<TaskResponse>(Ct))!;
+        return (await response.Content.ReadFromJsonAsync<TaskResponse>(TestJson.Options, Ct))!;
     }
 
     private async Task<HttpResponseMessage> PreflightAsync(string origin)
