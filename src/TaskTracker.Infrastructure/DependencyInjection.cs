@@ -26,8 +26,8 @@ public static class DependencyInjection
             var app = Required(configuration.GetConnectionString("TaskTracker"), "ConnectionStrings:TaskTracker");
             return new DatabaseOptions
             {
-                AppConnectionString = app,
-                MigrationConnectionString = configuration.GetConnectionString("TaskTrackerMigrations") ?? app,
+                AppConnectionString = WithoutGss(app),
+                MigrationConnectionString = WithoutGss(configuration.GetConnectionString("TaskTrackerMigrations") ?? app),
                 SeedDemoData = sp.GetRequiredService<IHostEnvironment>().IsDevelopment(),
             };
         });
@@ -44,6 +44,11 @@ public static class DependencyInjection
         services.AddScoped<IAuthService, AuthService>();
         return services;
     }
+
+    // Npgsql tries GSS (Kerberos) encryption by default; the container has no
+    // Kerberos library and we use password auth, so skip the probe and its error log.
+    private static string WithoutGss(string connectionString) =>
+        new NpgsqlConnectionStringBuilder(connectionString) { GssEncryptionMode = GssEncryptionMode.Disable }.ConnectionString;
 
     private static string Required(string? value, string key) =>
         string.IsNullOrWhiteSpace(value) ? throw new InvalidOperationException($"Configuration value '{key}' is missing.") : value;
