@@ -1,17 +1,36 @@
 namespace TaskTracker.Domain.Tasks;
 
+/// <summary>
+/// Business rules for a task's fields. Each Check method returns an error
+/// message, or null when the value is valid.
+/// </summary>
 public static class TaskRules
 {
     public const int TitleMaxLength = 100;
     public const int DescriptionMaxLength = 500;
 
-    public static string? CheckTitle(string? title) => throw new NotImplementedException();
+    public static string? CheckTitle(string? title)
+    {
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            return "Title is required.";
+        }
 
-    public static string? CheckDescription(string? description) => throw new NotImplementedException();
+        return title.Trim().Length > TitleMaxLength
+            ? $"Title must be at most {TitleMaxLength} characters."
+            : null;
+    }
 
-    public static string? CheckDueDate(DateOnly? dueDate, DateOnly today) => throw new NotImplementedException();
+    public static string? CheckDescription(string? description) =>
+        description?.Trim().Length > DescriptionMaxLength
+            ? $"Description must be at most {DescriptionMaxLength} characters."
+            : null;
 
-    public static string NormalizeTitle(string title) => throw new NotImplementedException();
+    public static string? CheckDueDate(DateOnly? dueDate, DateOnly today) =>
+        dueDate < today ? "Due date cannot be in the past." : null;
 
-    public static string? NormalizeDescription(string? description) => throw new NotImplementedException();
+    public static string NormalizeTitle(string title) => title.Trim();
+
+    public static string? NormalizeDescription(string? description) =>
+        string.IsNullOrWhiteSpace(description) ? null : description.Trim();
 }

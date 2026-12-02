@@ -64,3 +64,5 @@ Installed under `.claude/skills/`, with sources in `.claude/skills/README.md`.
 | # | Decision | Why |
 |---|---|---|
 | D27 | The repo-local git `user.email` is the owner's GitHub noreply address, not their personal one. | The repo is public and commit metadata can't be rewritten after a push. This keeps a personal address out of public history while commits still link to the GitHub account. |
+| D28 | Tests run on **Microsoft Testing Platform**, with `"test": {"runner": ...}` in `global.json`. Coverage comes from `Microsoft.Testing.Extensions.CodeCoverage`, not coverlet. | With the .NET 10 SDK, `dotnet test` no longer runs xUnit v3 through the VSTest bridge. |
+| D29 | Each **red** commit adds the failing tests plus the smallest compiling stub, a member that throws `NotImplementedException`. | Every commit in history builds, and each red test fails for the right reason (missing behaviour) rather than on a compile error. |
