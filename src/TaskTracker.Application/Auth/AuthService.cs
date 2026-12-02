@@ -1,16 +1,52 @@
 using TaskTracker.Application.Common;
+using TaskTracker.Domain.Users;
 
 namespace TaskTracker.Application.Auth;
 
-#pragma warning disable CS9113 // Stub: parameters are used once implemented.
 public sealed class AuthService(IUserRepository users, IPasswordHasher hasher, ITokenService tokens, TimeProvider clock) : IAuthService
 {
-    public Task<Result<UserResponse>> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task<Result<UserResponse>> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken)
+    {
+        var errors = new ValidationErrors()
+            .Add("email", UserRules.CheckEmail(request.Email))
+            .Add("password", UserRules.CheckPassword(request.Password));
+        if (errors.Any)
+        {
+            return Result<UserResponse>.Invalid(errors.ToDictionary());
+        }
 
-    public Task<Result<TokenResponse>> LoginAsync(LoginRequest request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+        var now = clock.GetUtcNow();
+        var user = new User(Guid.CreateVersion7(now), UserRules.NormalizeEmail(request.Email!), hasher.Hash(request.Password!), now);
 
-    public Task<Result<UserResponse>> GetUserAsync(Guid userId, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+        // The unique index on lower(email) is the source of truth, so there is
+        // no "check then insert" race: the repository reports the duplicate.
+        return await users.AddAsync(user, cancellationToken)
+            ? Result<UserResponse>.Success(ToResponse(user))
+            : Result<UserResponse>.Conflict("email", "Email is already registered.");
+    }
+
+    public async Task<Result<TokenResponse>> LoginAsync(LoginRequest request, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrEmpty(request.Password))
+        {
+            return Result<TokenResponse>.Unauthorized();
+        }
+
+        var user = await users.GetByEmailAsync(UserRules.NormalizeEmail(request.Email), cancellationToken);
+
+        // Same answer for "no such user" and "wrong password".
+        return user is not null && hasher.Verify(request.Password, user.PasswordHash)
+            ? Result<TokenResponse>.Success(tokens.CreateToken(user))
+            : Result<TokenResponse>.Unauthorized();
+    }
+
+    public async Task<Result<UserResponse>> GetUserAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var user = await users.GetByIdAsync(userId, cancellationToken);
+        return user is null
+            ? Result<UserResponse>.NotFound()
+            : Result<UserResponse>.Success(ToResponse(user));
+    }
+
+    private static UserResponse ToResponse(User user) => new(user.Id, user.Email, user.CreatedAt);
 }
