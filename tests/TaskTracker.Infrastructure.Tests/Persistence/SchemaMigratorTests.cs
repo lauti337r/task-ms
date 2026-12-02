@@ -25,9 +25,22 @@ public class SchemaMigratorTests(PostgresContainerFixture postgres)
 
         var applied = await SchemaMigrator.ApplyAsync(connection, EmbeddedMigrations.Load(), Ct);
 
-        applied.Should().Equal("001_init");
+        applied.Should().Equal(EmbeddedMigrations.Load().Select(s => s.Version));
         (await TablesAsync(connection)).Should().Contain(["users", "tasks", "schema_migrations"]);
         (await ScalarAsync<long>(connection, "SELECT count(*) FROM schema_migrations WHERE version = '001_init'")).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Migrations_IndexTheTaskListQuery()
+    {
+        // GET /api/tasks filters by user_id and orders by due_date NULLS LAST, created_at.
+        await using var connection = await OpenFreshDatabaseAsync();
+        await SchemaMigrator.ApplyAsync(connection, EmbeddedMigrations.Load(), Ct);
+
+        var definition = await ScalarAsync<string>(connection, "SELECT indexdef FROM pg_indexes WHERE indexname = 'ix_tasks_user_due'");
+
+        definition.Should().Contain("(user_id, due_date NULLS LAST, created_at)");
+        (await ScalarAsync<long>(connection, "SELECT count(*) FROM pg_indexes WHERE indexname = 'ix_tasks_user_id'")).Should().Be(0, "the composite index covers user_id lookups");
     }
 
     [Fact]
