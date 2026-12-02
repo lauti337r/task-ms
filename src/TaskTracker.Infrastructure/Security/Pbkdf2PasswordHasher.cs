@@ -16,6 +16,12 @@ public sealed class Pbkdf2PasswordHasher : IPasswordHasher
     private const int SaltSize = 16;
     private const int HashSize = 32;
 
+    // Accept older (lower) work factors so raising Iterations keeps existing
+    // users able to log in, but refuse absurd values that would be either
+    // trivially weak or a CPU-exhaustion vector.
+    private const int MinimumIterations = 100_000;
+    private const int MaximumIterations = 10_000_000;
+
     public string Hash(string password)
     {
         var salt = RandomNumberGenerator.GetBytes(SaltSize);
@@ -29,7 +35,7 @@ public sealed class Pbkdf2PasswordHasher : IPasswordHasher
         if (parts.Length != 4
             || parts[0] != Algorithm
             || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var iterations)
-            || iterations != Iterations)
+            || iterations is < MinimumIterations or > MaximumIterations)
         {
             return false;
         }
