@@ -59,3 +59,37 @@ the fix, with the commit reference. Nothing here is invented.
    options, which expect numeric enums. I added
    `TestSupport/TestJson.Options`, the web defaults plus
    `JsonStringEnumConverter`, mirroring the API.
+5. **Kerberos probe errors in the containers** (fixed in the `fix(db)`
+   commit after `cb7b318`). The first `docker compose up` logged
+   `Error: libgssapi_krb5.so.2: cannot open shared object file` from
+   both APIs. Npgsql tries GSS encryption by default. I added a failing
+   DI test, then set `GssEncryptionMode = Disable` on both connection
+   strings.
+6. **My first DataProtection fix did nothing.** I added
+   `UseEphemeralDataProtectionProvider()` to silence the "keys not
+   persisted" warnings, and the unit test passed. Checking the
+   container logs showed both warnings were still there: the
+   DataProtection hosted service still initialises the file key ring.
+   A follow-up commit adds a category log filter at `Error` and says
+   why in a comment. Lesson: verify log fixes in the real container,
+   not only in tests.
+7. **Angular CLI refused Node 22.22.0.** Angular 22 needs Node
+   ≥ 22.22.3. I installed Node 24 LTS locally after a SHA-256 check
+   and used `node:24-alpine` in Docker (D31).
+8. **Login sent an untrimmed email.** The spec expected the trimmed
+   email in the request body, but my first implementation only trimmed
+   the stored copy. The spec caught it and the implementation changed.
+9. **The select helper fired only `change`.** Signal Forms listens for
+   `input` on `<select>`, so the "creates a trimmed task" spec saw
+   status `Todo`. The test helper now fires `input` then `change`,
+   like a browser.
+10. **A static `config.json` would have shadowed the runtime one.** I
+    first put the dev `config.json` in `public/`, which ships in the
+    production build, so the web host's static files would have served
+    `{"apiBaseUrl": ""}` before `ConfigController`. I moved it to a
+    development-only asset (`src/dev/`).
+11. **Ambiguous Playwright locator.** `getByRole('button', { name: title })`
+    also matched the Edit and Delete buttons, whose accessible names
+    include the title. Fixed with `exact: true`. The failed runs left
+    two demo tasks, which I deleted through the API.
+
