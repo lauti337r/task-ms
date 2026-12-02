@@ -1,10 +1,10 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { dueParts, todayIso } from '../../shared/due-date';
+import { dueParts, dueState, todayIso } from '../../shared/due-date';
 import { describeError } from '../../shared/problem-details';
 import { TaskForm } from './task-form';
 import { TaskRow } from './task-row';
 import { StatusFilter, TaskStore } from './task-store';
-import { STATUS_LABELS } from './task.model';
+import { STATUS_LABELS, TASK_STATUSES } from './task.model';
 
 @Component({
   selector: 'app-tasks-page',
@@ -20,24 +20,17 @@ export class TasksPage implements OnInit {
   protected readonly loadError = signal('');
   protected readonly filters: { value: StatusFilter; label: string }[] = [
     { value: 'All', label: 'All' },
-    { value: 'Todo', label: STATUS_LABELS.Todo },
-    { value: 'InProgress', label: STATUS_LABELS.InProgress },
-    { value: 'Done', label: STATUS_LABELS.Done },
+    ...TASK_STATUSES.map((status) => ({ value: status, label: STATUS_LABELS[status] })),
   ];
 
-  protected readonly nextUpWhen = computed(() => {
+  /** "Overdue since Sun 29 Nov" / "Due today, Wed 2 Dec" / "Due Fri 4 Dec" for the hero. */
+  protected readonly nextUpDue = computed(() => {
     const dueDate = this.store.nextUp()?.dueDate;
-    if (!dueDate) return '';
-    if (dueDate < this.today) return 'Overdue since';
-    if (dueDate === this.today) return 'Due today,';
-    return 'Due';
-  });
-
-  protected readonly nextUpDate = computed(() => {
-    const dueDate = this.store.nextUp()?.dueDate;
-    if (!dueDate) return '';
+    if (!dueDate) return null;
     const { weekday, day, month } = dueParts(dueDate);
-    return `${weekday} ${day} ${month}`;
+    const state = dueState(dueDate, this.today);
+    const prefix = state === 'overdue' ? 'Overdue since' : state === 'today' ? 'Due today,' : 'Due';
+    return { text: `${prefix} ${weekday} ${day} ${month}`, late: state === 'overdue' };
   });
 
   async ngOnInit(): Promise<void> {
