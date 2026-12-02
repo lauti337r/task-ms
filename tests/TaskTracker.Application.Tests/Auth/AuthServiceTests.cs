@@ -103,6 +103,17 @@ public class AuthServiceTests
         result.Status.Should().Be(ResultStatus.Unauthorized);
     }
 
+    [Fact]
+    public async Task LoginAsync_WithUnknownEmail_StillRunsAPasswordCheck()
+    {
+        // Otherwise the response time reveals whether the email is registered.
+        _users.GetByEmailAsync(Arg.Any<string>(), Ct).Returns((User?)null);
+
+        await _service.LoginAsync(new LoginRequest { Email = "nobody@example.com", Password = "Demo1234!" }, Ct);
+
+        _hasher.Received(1).Verify("Demo1234!", Arg.Any<string>());
+    }
+
     [Theory]
     [InlineData(null, "Demo1234!")]
     [InlineData("demo@tasktracker.dev", null)]

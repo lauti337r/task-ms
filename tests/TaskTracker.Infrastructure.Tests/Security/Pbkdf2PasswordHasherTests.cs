@@ -48,7 +48,29 @@ public class Pbkdf2PasswordHasherTests
     public void Verify_WhenIterationCountTampered_ReturnsFalse()
     {
         var parts = _hasher.Hash("Demo1234!").Split('$');
-        parts[1] = "1000";
+        parts[1] = "700000";
+
+        _hasher.Verify("Demo1234!", string.Join('$', parts)).Should().BeFalse("the hash was derived with 600000 iterations");
+    }
+
+    [Fact]
+    public void Verify_HashFromAnOlderWorkFactor_StillVerifies()
+    {
+        // Raising Iterations later must not lock out existing users.
+        var salt = new byte[16];
+        var hash = System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2("Demo1234!", salt, 310_000, System.Security.Cryptography.HashAlgorithmName.SHA256, 32);
+        var stored = $"PBKDF2-SHA256$310000${Convert.ToBase64String(salt)}${Convert.ToBase64String(hash)}";
+
+        _hasher.Verify("Demo1234!", stored).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("1000")]
+    [InlineData("2000000000")]
+    public void Verify_WithImplausibleIterationCount_ReturnsFalseWithoutWork(string iterations)
+    {
+        var parts = _hasher.Hash("Demo1234!").Split('$');
+        parts[1] = iterations;
 
         _hasher.Verify("Demo1234!", string.Join('$', parts)).Should().BeFalse();
     }

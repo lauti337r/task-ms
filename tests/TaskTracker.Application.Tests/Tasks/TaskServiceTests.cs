@@ -93,6 +93,19 @@ public class TaskServiceTests
     }
 
     [Fact]
+    public async Task CreateAsync_WithUndefinedStatusValue_ReturnsInvalid()
+    {
+        // System.Text.Json can bind "InProgress, Done" to (TaskItemStatus)3.
+        var request = new CreateTaskRequest { Title = "T", Status = (TaskItemStatus)3 };
+
+        var result = await _service.CreateAsync(Owner, request, Ct);
+
+        result.Status.Should().Be(ResultStatus.Invalid);
+        result.Errors.Should().ContainKey("status");
+        await _repository.DidNotReceiveWithAnyArgs().AddAsync(default!, Ct);
+    }
+
+    [Fact]
     public async Task CreateAsync_DueToday_UsesServerTimeZoneNotUtc()
     {
         // In UTC it is already 10 March, so 9 March would look like the past.
@@ -201,6 +214,18 @@ public class TaskServiceTests
         _repository.GetAsync(Owner, existing.Id, Ct).Returns(existing);
 
         var result = await _service.UpdateAsync(Owner, existing.Id, new UpdateTaskRequest { Title = "T" }, Ct);
+
+        result.Status.Should().Be(ResultStatus.Invalid);
+        result.Errors.Should().ContainKey("status");
+    }
+
+    [Fact]
+    public async Task UpdateAsync_WithUndefinedStatusValue_ReturnsInvalid()
+    {
+        var existing = ExistingTask();
+        _repository.GetAsync(Owner, existing.Id, Ct).Returns(existing);
+
+        var result = await _service.UpdateAsync(Owner, existing.Id, new UpdateTaskRequest { Title = "T", Status = (TaskItemStatus)42 }, Ct);
 
         result.Status.Should().Be(ResultStatus.Invalid);
         result.Errors.Should().ContainKey("status");

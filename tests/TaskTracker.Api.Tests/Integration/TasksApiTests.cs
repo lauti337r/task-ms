@@ -88,6 +88,7 @@ public class TasksApiTests(TasksApiFactory factory) : IClassFixture<TasksApiFact
     [Theory]
     [InlineData("\"Bogus\"")]
     [InlineData("1")]
+    [InlineData("\"InProgress, Done\"")]
     public async Task CreateTask_WithUnknownStatus_Returns400(string statusJson)
     {
         var client = await factory.CreateClientForNewUserAsync();
