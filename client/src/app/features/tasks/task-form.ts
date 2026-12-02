@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { FormField, form, maxLength, required, submit, validate } from '@angular/forms/signals';
 import { todayIso } from '../../shared/due-date';
@@ -82,6 +83,8 @@ export class TaskForm {
         }
         this.done.emit(saved);
       } catch (error) {
+        // Only an expired session needs the draft kept; any other failure leaves the form open.
+        if (!(error instanceof HttpErrorResponse && error.status === 401)) this.drafts.clear();
         this.serverErrors.set(fieldErrors(error));
         this.error.set(otherErrors(error, ['title', 'description', 'dueDate']));
       } finally {
