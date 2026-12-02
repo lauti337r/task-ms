@@ -28,11 +28,26 @@ app.Use(async (context, next) =>
     await next();
 });
 
+// Angular names bundles like main-RAPV7PHV.js: those never change, so cache them
+// for a year. Everything else (index.html, favicon) is revalidated on each load
+// so a new deployment's bundle names are picked up at once.
+var staticFiles = new StaticFileOptions
+{
+    OnPrepareResponse = file => file.Context.Response.Headers.CacheControl =
+        HashedAsset().IsMatch(file.File.Name) ? "public, max-age=31536000, immutable" : "no-cache",
+};
+
 app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseStaticFiles(staticFiles);
 app.MapControllers();
 
 // Deep links such as /tasks are Angular routes: serve the app shell.
-app.MapFallbackToFile("index.html");
+app.MapFallbackToFile("index.html", staticFiles);
 
 app.Run();
+
+internal static partial class Program
+{
+    [System.Text.RegularExpressions.GeneratedRegex(@"-[A-Za-z0-9_]{8}\.(?:js|css|woff2?)$")]
+    private static partial System.Text.RegularExpressions.Regex HashedAsset();
+}
