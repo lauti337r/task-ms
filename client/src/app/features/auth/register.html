@@ -1,0 +1,43 @@
+<main class="auth">
+  <section class="auth-panel" aria-labelledby="register-title">
+    <p class="wordmark">TaskTracker</p>
+    <h1 id="register-title">Create an account</h1>
+    <p class="lede">Your tasks stay private to you.</p>
+
+    <form novalidate (submit)="onSubmit($event)">
+      <label class="field">
+        <span class="field-label">Email</span>
+        <input type="email" autocomplete="email" [formField]="form.email"
+               [attr.aria-invalid]="(form.email().touched() && form.email().invalid()) || !!serverErrors()['email']" />
+        @if (form.email().touched() && form.email().errors().length) {
+          <span class="field-error">{{ form.email().errors()[0].message }}</span>
+        } @else if (serverErrors()['email']) {
+          <span class="field-error">{{ serverErrors()['email'] }}</span>
+        }
+      </label>
+
+      <label class="field">
+        <span class="field-label">Password</span>
+        <input type="password" autocomplete="new-password" [formField]="form.password"
+               [attr.aria-invalid]="(form.password().touched() && form.password().invalid()) || !!serverErrors()['password']" />
+        @if (form.password().touched() && form.password().errors().length) {
+          <span class="field-error">{{ form.password().errors()[0].message }}</span>
+        } @else if (serverErrors()['password']) {
+          <span class="field-error">{{ serverErrors()['password'] }}</span>
+        } @else {
+          <span class="field-hint">At least 8 characters, with a letter and a digit.</span>
+        }
+      </label>
+
+      @if (error()) {
+        <p class="form-error" role="alert">{{ error() }}</p>
+      }
+
+      <button class="button primary" type="submit" [disabled]="busy()">
+        {{ busy() ? 'Creating account…' : 'Create account' }}
+      </button>
+    </form>
+
+    <p class="switch">Already have an account? <a routerLink="/login">Log in</a></p>
+  </section>
+</main>

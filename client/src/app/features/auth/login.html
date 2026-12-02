@@ -1,0 +1,41 @@
+<main class="auth">
+  <section class="auth-panel" aria-labelledby="login-title">
+    <p class="wordmark">TaskTracker</p>
+    <h1 id="login-title">Log in</h1>
+    <p class="lede">Pick up where you left off.</p>
+
+    @if (expired) {
+      <p class="notice" role="status">Your session ended. Log in again.</p>
+    }
+
+    <form novalidate (submit)="onSubmit($event)">
+      <label class="field">
+        <span class="field-label">Email</span>
+        <input type="email" autocomplete="username" [formField]="form.email"
+               [attr.aria-invalid]="form.email().touched() && form.email().invalid()" />
+        @if (form.email().touched() && form.email().errors().length) {
+          <span class="field-error">{{ form.email().errors()[0].message }}</span>
+        }
+      </label>
+
+      <label class="field">
+        <span class="field-label">Password</span>
+        <input type="password" autocomplete="current-password" [formField]="form.password"
+               [attr.aria-invalid]="form.password().touched() && form.password().invalid()" />
+        @if (form.password().touched() && form.password().errors().length) {
+          <span class="field-error">{{ form.password().errors()[0].message }}</span>
+        }
+      </label>
+
+      @if (error()) {
+        <p class="form-error" role="alert">{{ error() }}</p>
+      }
+
+      <button class="button primary" type="submit" [disabled]="busy()">
+        {{ busy() ? 'Logging in…' : 'Log in' }}
+      </button>
+    </form>
+
+    <p class="switch">New here? <a routerLink="/register">Create an account</a></p>
+  </section>
+</main>
