@@ -98,6 +98,16 @@ describe('TaskForm', () => {
     expect(text(fixture)).toContain('Due date cannot be in the past.');
   });
 
+  it('shows server field errors the form has no field for', async () => {
+    const fixture = await render();
+    store.create.mockRejectedValue(new HttpErrorResponse({ status: 400, error: { title: 'One or more validation errors occurred.', errors: { '$.dueDate': ['The JSON value could not be converted.'] } } }));
+
+    type(fixture, '[data-field=title]', 'Odd date');
+    await save(fixture);
+
+    expect(query(fixture, '.form-error').textContent).toContain('The JSON value could not be converted.');
+  });
+
   it('emits cancelled', async () => {
     const fixture = await render(aTask());
     const cancelled = vi.fn();

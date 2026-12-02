@@ -13,11 +13,12 @@ class LoginStub {}
 
 describe('auth guards', () => {
   let signedIn: boolean;
+  const logout = vi.fn();
 
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
-        { provide: AuthStore, useValue: { isAuthenticated: () => signedIn } },
+        { provide: AuthStore, useValue: { isAuthenticated: () => signedIn, logout } },
         provideRouter([
           { path: 'tasks', component: TasksStub, canActivate: [authGuard] },
           { path: 'login', component: LoginStub, canActivate: [guestGuard] },
@@ -42,6 +43,16 @@ describe('auth guards', () => {
     await harness.navigateByUrl('/tasks');
 
     expect(harness.routeNativeElement?.textContent).toContain('login page');
+  });
+
+  it('authGuard clears an expired session so the header stops showing the old email', async () => {
+    signedIn = false;
+    logout.mockReset();
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/tasks');
+
+    expect(logout).toHaveBeenCalled();
   });
 
   it('guestGuard sends a signed-in user from login to their tasks', async () => {

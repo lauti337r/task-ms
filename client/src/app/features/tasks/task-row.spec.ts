@@ -50,6 +50,17 @@ describe('TaskRow', () => {
     expect(store.setStatus).toHaveBeenCalledWith(task, 'Done');
   });
 
+  it('unticks the checkbox again when completing fails', async () => {
+    const fixture = await render(aTask());
+    store.setStatus.mockRejectedValue(new Error('offline'));
+
+    click(fixture, 'input[type=checkbox]');
+    await fixture.whenStable();
+
+    expect(query<HTMLInputElement>(fixture, 'input[type=checkbox]').checked).toBe(false);
+    expect(text(fixture)).toContain('Something went wrong');
+  });
+
   it('reopens a finished task from the checkbox', async () => {
     const task = aTask({ status: 'Done' });
     const fixture = await render(task);

@@ -34,6 +34,15 @@ describe('Register', () => {
     expect(register).not.toHaveBeenCalled();
   });
 
+  it('accepts non-ASCII letters, as the API does', async () => {
+    const { fixture } = await render();
+    register.mockResolvedValue(undefined);
+
+    await fill(fixture, 'new@example.com', 'пароль12');
+
+    expect(register).toHaveBeenCalledWith('new@example.com', 'пароль12');
+  });
+
   it('requires at least 8 characters', async () => {
     const { fixture } = await render();
 

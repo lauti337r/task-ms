@@ -1,7 +1,24 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { describeError, fieldErrors } from './problem-details';
+import { describeError, fieldErrors, otherErrors } from './problem-details';
 
 const problem = (status: number, body: unknown) => new HttpErrorResponse({ status, error: body });
+
+describe('otherErrors', () => {
+  const problem = (errors: Record<string, string[]>) =>
+    new HttpErrorResponse({ status: 400, error: { title: 'One or more validation errors occurred.', errors } });
+
+  it('is empty when every field error has a place in the form', () => {
+    expect(otherErrors(problem({ title: ['Required.'] }), ['title'])).toBe('');
+  });
+
+  it('joins messages for fields the form does not show', () => {
+    expect(otherErrors(problem({ title: ['Required.'], request: ['Bad body.'], status: ['Bad status.'] }), ['title'])).toBe('Bad body. Bad status.');
+  });
+
+  it('falls back to the general description when there are no field errors', () => {
+    expect(otherErrors(new HttpErrorResponse({ status: 0 }), ['title'])).toContain('Could not reach the server');
+  });
+});
 
 describe('problem-details helpers', () => {
   it('fieldErrors returns the first message for each field', () => {

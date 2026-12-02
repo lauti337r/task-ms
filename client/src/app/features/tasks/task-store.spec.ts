@@ -24,6 +24,35 @@ describe('TaskStore', () => {
     expect(store.loading()).toBe(false);
   });
 
+  it('drops the previous list as soon as a new load starts', async () => {
+    // Another user may have signed in on this tab; never show their tasks.
+    let finish!: (tasks: Task[]) => void;
+    api.list.mockReturnValue(new Promise<Task[]>((resolve) => (finish = resolve)));
+
+    const loading = store.load();
+
+    expect(store.tasks()).toEqual([]);
+    finish([make('z', 'Todo')]);
+    await loading;
+    expect(store.tasks().map((t) => t.id)).toEqual(['z']);
+  });
+
+  it('keeps the server order (due date, undated last) after create', async () => {
+    api.create.mockResolvedValue(make('e', 'Todo', '2026-03-05'));
+
+    await store.create({ title: 'Task e', description: null, status: 'Todo', dueDate: '2026-03-05' });
+
+    expect(store.tasks().map((t) => t.id)).toEqual(['c', 'e', 'b', 'a', 'd']);
+  });
+
+  it('keeps the server order after a due date changes', async () => {
+    api.update.mockResolvedValue(make('a', 'Todo', '2026-03-02'));
+
+    await store.update('a', { title: 'Task a', description: null, status: 'Todo', dueDate: '2026-03-02' });
+
+    expect(store.tasks().map((t) => t.id)).toEqual(['c', 'a', 'b', 'd']);
+  });
+
   it('counts tasks per status', () => {
     expect(store.counts()).toEqual({ All: 4, Todo: 2, InProgress: 1, Done: 1 });
   });

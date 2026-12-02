@@ -28,3 +28,8 @@ function problemOf(error: unknown): ProblemBody | null {
     ? (error.error as ProblemBody)
     : null;
 }
+
+/** Messages for errors the form has no field for (stub until implemented). */
+export function otherErrors(_error: unknown, _shownFields: readonly string[]): string {
+  throw new Error('Not implemented');
+}
