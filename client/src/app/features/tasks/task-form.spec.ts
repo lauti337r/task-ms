@@ -98,6 +98,31 @@ describe('TaskForm', () => {
     });
   });
 
+  it('keeps what the user typed when a newer copy of the task arrives', async () => {
+    // After a 409 the store swaps in the latest copy; the edit in progress must survive.
+    const task = aTask();
+    const fixture = await render(task);
+
+    store.update.mockResolvedValue(task);
+
+    type(fixture, '[data-field=title]', 'My unsaved title');
+    fixture.componentRef.setInput('task', { ...task, status: 'Done', updatedAt: '2026-03-02T10:00:00Z' });
+    await fixture.whenStable();
+    await save(fixture);
+
+    // Checked on what is sent, not the DOM: the input can lag behind a reset model.
+    expect(store.update).toHaveBeenCalledWith('t1', expect.objectContaining({ title: 'My unsaved title' }));
+  });
+
+  it('shows the conflict message when the task changed somewhere else', async () => {
+    const fixture = await render(aTask());
+    store.update.mockRejectedValue(new HttpErrorResponse({ status: 409, error: { title: 'The request conflicts with existing data.', errors: { updatedAt: ['This task was changed somewhere else. Check the latest version and try again.'] } } }));
+
+    await save(fixture);
+
+    expect(query(fixture, '.form-error').textContent).toContain('This task was changed somewhere else.');
+  });
+
   it('shows field errors returned by the API', async () => {
     const fixture = await render();
     store.create.mockRejectedValue(new HttpErrorResponse({ status: 400, error: { errors: { dueDate: ['Due date cannot be in the past.'] } } }));

@@ -29,4 +29,6 @@ export interface TaskDraft {
   description: string | null;
   status: TaskStatus;
   dueDate: string | null;
+  /** On PUT: the updatedAt of the copy being edited, so the server can refuse a stale save. */
+  updatedAt?: string;
 }

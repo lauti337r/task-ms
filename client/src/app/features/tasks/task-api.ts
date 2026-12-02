@@ -14,6 +14,10 @@ export class TaskApi {
     return firstValueFrom(this.http.get<Task[]>(this.url()));
   }
 
+  get(_id: string): Promise<Task> {
+    throw new Error('Not implemented');
+  }
+
   create(draft: TaskDraft): Promise<Task> {
     return firstValueFrom(this.http.post<Task>(this.url(), draft));
   }

@@ -27,6 +27,12 @@ describe('TaskApi', () => {
     expect(await result).toEqual([task]);
   });
 
+  it('get GETs the task URL', async () => {
+    const result = api.get('t1');
+    http.expectOne({ method: 'GET', url: 'http://api.test/api/tasks/t1' }).flush(task);
+    expect(await result).toEqual(task);
+  });
+
   it('create POSTs the draft', async () => {
     const result = api.create(draft);
     const req = http.expectOne({ method: 'POST', url: 'http://api.test/api/tasks' });

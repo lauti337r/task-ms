@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { click, query, queryAll, text } from '../../../testing/dom';
@@ -69,6 +70,16 @@ describe('TaskRow', () => {
 
     expect(query<HTMLInputElement>(fixture, 'input[type=checkbox]').checked).toBe(false);
     expect(text(fixture)).toContain('Something went wrong');
+  });
+
+  it('explains why a status change was refused', async () => {
+    const fixture = await render(aTask());
+    store.setStatus.mockRejectedValue(new HttpErrorResponse({ status: 409, error: { title: 'The request conflicts with existing data.', errors: { updatedAt: ['This task was changed somewhere else. Check the latest version and try again.'] } } }));
+
+    click(fixture, 'input[type=checkbox]');
+    await fixture.whenStable();
+
+    expect(query(fixture, '.form-error').textContent).toContain('This task was changed somewhere else.');
   });
 
   it('reopens a finished task from the checkbox', async () => {
