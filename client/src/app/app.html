@@ -7,4 +7,9 @@
     </span>
   </header>
 }
+@if (minutesLeft(); as minutes) {
+  <p class="notice session-warning" role="status">
+    Your session ends in {{ minutes }} {{ minutes === 1 ? 'minute' : 'minutes' }}. Save what you're working on, then log in again.
+  </p>
+}
 <router-outlet />

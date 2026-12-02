@@ -28,3 +28,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.session-warning {
+  width: min(100% - 2rem, 46rem);
+  margin: 1rem auto 0;
+}

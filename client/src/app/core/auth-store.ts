@@ -27,7 +27,7 @@ export class AuthStore {
   private readonly session = signal<Session | null>(readSavedSession());
 
   readonly email = computed(() => this.session()?.email ?? null);
-  readonly expiresAt = computed<string | null>(() => null);
+  readonly expiresAt = computed(() => this.session()?.expiresAt ?? null);
 
   isAuthenticated(): boolean {
     return this.token() !== null;
