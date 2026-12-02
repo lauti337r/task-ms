@@ -33,7 +33,7 @@ describe('TaskRow', () => {
     const fixture = await render(aTask({ status: 'InProgress', dueDate: '2026-03-12' }));
 
     expect(text(fixture)).toContain('Renew passport');
-    expect(text(fixture)).toContain('In progress');
+    expect(checkedStatus(fixture)).toBe('InProgress');
     expect(query(fixture, '.gutter').textContent).toContain('12');
   });
 
@@ -50,25 +50,56 @@ describe('TaskRow', () => {
     expect(query(fixture, '.task').classList).not.toContain('overdue');
   });
 
-  it('completes an open task from the checkbox', async () => {
+
+
+
+
+  // ---- Status selector (usability item 10; replaces the checkbox and fixes B3) ----
+
+  const option = (status: string) => `.status-switch input[value=${status}]`;
+  const checkedStatus = (fixture: ComponentFixture<TaskRow>) =>
+    queryAll(fixture, '.status-switch input').find((input) => (input as HTMLInputElement).checked)?.getAttribute('value');
+
+  it('offers all three statuses as one labelled radio group', async () => {
+    const fixture = await render(aTask());
+
+    expect(query(fixture, '.status-switch').getAttribute('role')).toBe('radiogroup');
+    expect(query(fixture, '.status-switch').getAttribute('aria-label')).toBe('Status of Renew passport');
+    expect(queryAll(fixture, '.status-switch label').map((l) => l.textContent?.trim())).toEqual(['To do', 'In progress', 'Done']);
+    expect(checkedStatus(fixture)).toBe('Todo');
+  });
+
+  it('changes the status with one click', async () => {
     const task = aTask();
     const fixture = await render(task);
     store.setStatus.mockResolvedValue({ ...task, status: 'Done' });
 
-    click(fixture, 'input[type=checkbox]');
+    click(fixture, option('Done'));
     await fixture.whenStable();
 
     expect(store.setStatus).toHaveBeenCalledWith(task, 'Done');
   });
 
-  it('unticks the checkbox again when completing fails', async () => {
-    const fixture = await render(aTask());
-    store.setStatus.mockRejectedValue(new Error('offline'));
+  it('takes a finished task straight back to In progress', async () => {
+    // Report B3: unticking the old checkbox always went to To do.
+    const task = aTask({ status: 'Done' });
+    const fixture = await render(task);
+    store.setStatus.mockResolvedValue({ ...task, status: 'InProgress' });
 
-    click(fixture, 'input[type=checkbox]');
+    click(fixture, option('InProgress'));
     await fixture.whenStable();
 
-    expect(query<HTMLInputElement>(fixture, 'input[type=checkbox]').checked).toBe(false);
+    expect(store.setStatus).toHaveBeenCalledWith(task, 'InProgress');
+  });
+
+  it('puts the selection back when the change fails', async () => {
+    const fixture = await render(aTask({ status: 'InProgress' }));
+    store.setStatus.mockRejectedValue(new Error('offline'));
+
+    click(fixture, option('Done'));
+    await fixture.whenStable();
+
+    expect(checkedStatus(fixture)).toBe('InProgress');
     expect(text(fixture)).toContain('Something went wrong');
   });
 
@@ -76,21 +107,20 @@ describe('TaskRow', () => {
     const fixture = await render(aTask());
     store.setStatus.mockRejectedValue(new HttpErrorResponse({ status: 409, error: { title: 'The request conflicts with existing data.', errors: { updatedAt: ['This task was changed somewhere else. Check the latest version and try again.'] } } }));
 
-    click(fixture, 'input[type=checkbox]');
+    click(fixture, option('Done'));
     await fixture.whenStable();
 
     expect(query(fixture, '.form-error').textContent).toContain('This task was changed somewhere else.');
   });
 
-  it('reopens a finished task from the checkbox', async () => {
-    const task = aTask({ status: 'Done' });
-    const fixture = await render(task);
-    store.setStatus.mockResolvedValue({ ...task, status: 'Todo' });
+  it('disables the selector while a change is saving', async () => {
+    const fixture = await render(aTask());
+    store.setStatus.mockReturnValue(new Promise(() => undefined));
 
-    click(fixture, 'input[type=checkbox]');
+    click(fixture, option('Done'));
     await fixture.whenStable();
 
-    expect(store.setStatus).toHaveBeenCalledWith(task, 'Todo');
+    expect(queryAll(fixture, '.status-switch input').every((input) => (input as HTMLInputElement).disabled)).toBe(true);
   });
 
   it('expands to show the description', async () => {

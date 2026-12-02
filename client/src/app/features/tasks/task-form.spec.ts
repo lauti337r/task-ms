@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { click, query, select, submit, text, type } from '../../../testing/dom';
+import { click, query, queryAll, submit, text, type } from '../../../testing/dom';
 import { AuthStore } from '../../core/auth-store';
 import { todayIso } from '../../shared/due-date';
 import { DraftStore, NEW_TASK } from './draft-store';
@@ -75,11 +75,10 @@ describe('TaskForm', () => {
 
     type(fixture, '[data-field=title]', '  Buy milk ');
     type(fixture, '[data-field=description]', '   ');
-    select(fixture, '[data-field=status]', 'InProgress');
     type(fixture, '[data-field=dueDate]', today);
     await save(fixture);
 
-    expect(store.create).toHaveBeenCalledWith({ title: 'Buy milk', description: null, status: 'InProgress', dueDate: today });
+    expect(store.create).toHaveBeenCalledWith({ title: 'Buy milk', description: null, status: 'Todo', dueDate: today });
     expect(done).toHaveBeenCalledWith(created);
     expect(query<HTMLInputElement>(fixture, '[data-field=title]').value).toBe('');
   });
@@ -96,6 +95,26 @@ describe('TaskForm', () => {
     expect(store.update).toHaveBeenCalledWith('t1', {
       title: 'Renew passport today', description: 'Bring two photos.', status: 'Todo', dueDate: yesterday,
     });
+  });
+
+  it('has no status field: status is changed from the list', async () => {
+    const fixture = await render(aTask());
+
+    expect(queryAll(fixture, '[data-field=status]')).toHaveLength(0);
+  });
+
+  it("saves an edit with the task's current status", async () => {
+    // A newer copy (after a 409) may carry another tab's status change; an edit must not undo it.
+    const task = aTask();
+    const fixture = await render(task);
+    store.update.mockResolvedValue(task);
+
+    fixture.componentRef.setInput('task', { ...task, status: 'Done', updatedAt: '2026-03-02T10:00:00Z' });
+    await fixture.whenStable();
+    type(fixture, '[data-field=title]', 'Renamed in this tab');
+    await save(fixture);
+
+    expect(store.update).toHaveBeenCalledWith('t1', expect.objectContaining({ title: 'Renamed in this tab', status: 'Done' }));
   });
 
   it('keeps what the user typed when a newer copy of the task arrives', async () => {
@@ -164,7 +183,7 @@ describe('TaskForm', () => {
     await save(fixture);
 
     expect(TestBed.inject(DraftStore).get(NEW_TASK)).toEqual({
-      title: 'Plan the offsite', description: 'A long description I do not want to type again.', status: 'Todo', dueDate: '',
+      title: 'Plan the offsite', description: 'A long description I do not want to type again.', dueDate: '',
     });
   });
 
