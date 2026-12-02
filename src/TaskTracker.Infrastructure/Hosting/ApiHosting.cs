@@ -37,10 +37,12 @@ public static class ApiHosting
 
         // Nothing here uses DataProtection (JWTs are signed with Jwt:SigningKey), but
         // AddAuthentication registers it and its startup service still initialises a
-        // file key ring and warns that the keys are not persisted. Use an in-memory
-        // provider and keep only real errors from that category.
+        // file key ring, logging two "keys not persisted/encrypted" warnings. Use an
+        // in-memory provider and silence only those two loggers, so any other
+        // DataProtection warning still shows.
         services.AddDataProtection().UseEphemeralDataProtectionProvider();
-        builder.Logging.AddFilter("Microsoft.AspNetCore.DataProtection", LogLevel.Error);
+        builder.Logging.AddFilter("Microsoft.AspNetCore.DataProtection.Repositories.FileSystemXmlRepository", LogLevel.Error);
+        builder.Logging.AddFilter("Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager", LogLevel.Error);
         services.AddTaskTrackerCore();
 
         AddJwtAuthentication(services);
