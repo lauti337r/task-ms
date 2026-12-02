@@ -5,10 +5,6 @@ namespace TaskTracker.Application.Auth;
 
 public sealed class AuthService(IUserRepository users, IPasswordHasher hasher, ITokenService tokens, TimeProvider clock) : IAuthService
 {
-    // Verified against when the email is unknown, so that path costs as much
-    // as a wrong password and timing does not reveal registered emails.
-    private readonly Lazy<string> _dummyHash = new(() => hasher.Hash(Guid.NewGuid().ToString()));
-
     public async Task<Result<UserResponse>> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken)
     {
         var errors = new ValidationErrors()
@@ -39,7 +35,8 @@ public sealed class AuthService(IUserRepository users, IPasswordHasher hasher, I
         var user = await users.GetByEmailAsync(UserRules.NormalizeEmail(request.Email), cancellationToken);
 
         // Same answer, and the same work, for "no such user" and "wrong password".
-        var passwordOk = hasher.Verify(request.Password, user?.PasswordHash ?? _dummyHash.Value);
+        // A null hash still costs a full derivation (see IPasswordHasher.Verify).
+        var passwordOk = hasher.Verify(request.Password, user?.PasswordHash);
         return user is not null && passwordOk
             ? Result<TokenResponse>.Success(tokens.CreateToken(user))
             : Result<TokenResponse>.Unauthorized();

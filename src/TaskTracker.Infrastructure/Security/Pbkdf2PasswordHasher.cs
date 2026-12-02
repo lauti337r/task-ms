@@ -22,6 +22,9 @@ public sealed class Pbkdf2PasswordHasher : IPasswordHasher
     private const int MinimumIterations = 100_000;
     private const int MaximumIterations = 10_000_000;
 
+    // Built once per process, on the first unknown-email login.
+    private static readonly Lazy<string> DummyHash = new(() => new Pbkdf2PasswordHasher().Hash(Guid.NewGuid().ToString()));
+
     public string Hash(string password)
     {
         var salt = RandomNumberGenerator.GetBytes(SaltSize);
@@ -33,7 +36,9 @@ public sealed class Pbkdf2PasswordHasher : IPasswordHasher
     {
         if (passwordHash is null)
         {
-            throw new NotImplementedException();
+            // No such user: derive against a fixed dummy so this costs what a wrong password costs.
+            Verify(password, DummyHash.Value);
+            return false;
         }
 
         var parts = passwordHash.Split('$');
