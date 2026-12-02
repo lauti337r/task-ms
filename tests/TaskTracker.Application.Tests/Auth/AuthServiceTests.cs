@@ -19,7 +19,7 @@ public class AuthServiceTests
     public AuthServiceTests()
     {
         _hasher.Hash(Arg.Any<string>()).Returns(ci => "hashed:" + ci.Arg<string>());
-        _hasher.Verify(Arg.Any<string>(), Arg.Any<string>()).Returns(ci => ci.ArgAt<string>(1) == "hashed:" + ci.ArgAt<string>(0));
+        _hasher.Verify(Arg.Any<string>(), Arg.Any<string?>()).Returns(ci => ci.ArgAt<string?>(1) == "hashed:" + ci.ArgAt<string>(0));
         _users.AddAsync(Arg.Any<User>(), Ct).Returns(true);
         _service = new AuthService(_users, _hasher, _tokens, new FakeTimeProvider(UtcNow));
     }
@@ -111,7 +111,10 @@ public class AuthServiceTests
 
         await _service.LoginAsync(new LoginRequest { Email = "nobody@example.com", Password = "Demo1234!" }, Ct);
 
-        _hasher.Received(1).Verify("Demo1234!", Arg.Any<string>());
+        // A null hash tells the (singleton) hasher to burn the same work against
+        // its own dummy hash; hashing here would make this path slower instead.
+        _hasher.Received(1).Verify("Demo1234!", null);
+        _hasher.DidNotReceiveWithAnyArgs().Hash(default!);
     }
 
     [Theory]

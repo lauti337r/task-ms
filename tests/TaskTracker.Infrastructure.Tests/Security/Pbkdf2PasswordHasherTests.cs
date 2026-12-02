@@ -28,6 +28,13 @@ public class Pbkdf2PasswordHasherTests
     }
 
     [Fact]
+    public void Verify_WithoutAStoredHash_ReturnsFalse()
+    {
+        // Login passes null for an unknown email; the hasher still does a full derivation.
+        _hasher.Verify("Demo1234!", null).Should().BeFalse();
+    }
+
+    [Fact]
     public void Verify_WithWrongPassword_ReturnsFalse()
     {
         _hasher.Verify("demo1234!", _hasher.Hash("Demo1234!")).Should().BeFalse();

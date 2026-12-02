@@ -29,8 +29,13 @@ public sealed class Pbkdf2PasswordHasher : IPasswordHasher
         return string.Join('$', Algorithm, Iterations.ToString(CultureInfo.InvariantCulture), Convert.ToBase64String(salt), Convert.ToBase64String(hash));
     }
 
-    public bool Verify(string password, string passwordHash)
+    public bool Verify(string password, string? passwordHash)
     {
+        if (passwordHash is null)
+        {
+            throw new NotImplementedException();
+        }
+
         var parts = passwordHash.Split('$');
         if (parts.Length != 4
             || parts[0] != Algorithm
