@@ -85,6 +85,36 @@ public class TasksApiTests(TasksApiFactory factory) : IClassFixture<TasksApiFact
         (await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(Ct))!.Errors.Should().ContainKey("dueDate");
     }
 
+    [Fact]
+    public async Task CreateTask_WithOversizedTitle_Returns400()
+    {
+        var client = await factory.CreateClientForNewUserAsync();
+
+        var response = await client.PostAsJsonAsync("/api/tasks", new { title = new string('t', 101) }, Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(Ct))!.Errors["title"]
+            .Should().ContainSingle().Which.Should().Be("Title must be at most 100 characters.");
+    }
+
+    [Theory]
+    [InlineData("GET")]
+    [InlineData("PUT")]
+    [InlineData("DELETE")]
+    public async Task TaskEndpoints_WithMalformedId_Return404(string method)
+    {
+        // The {id:guid} route constraint means "not-a-guid" matches no route.
+        var client = await factory.CreateClientForNewUserAsync();
+        using var request = new HttpRequestMessage(new HttpMethod(method), "/api/tasks/not-a-guid")
+        {
+            Content = method == "PUT" ? JsonContent.Create(new { title = "T", status = "Todo" }) : null,
+        };
+
+        var response = await client.SendAsync(request, Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
     [Theory]
     [InlineData("\"Bogus\"")]
     [InlineData("1")]
