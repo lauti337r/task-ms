@@ -1,0 +1,13 @@
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+**/.angular/
+**/TestResults/
+.git/
+.env
+.env.*
+!.env.example
+e2e/
+tests/
+*.md

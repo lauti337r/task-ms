@@ -1,0 +1,88 @@
+# TaskTracker stack. Exactly two published ports:
+#   3737 -> web      (Angular app + /config.json)
+#   3700 -> gateway  (/api/tasks, /api/auth, /swagger/tasks, /swagger/auth)
+# Everything else is reachable only on the internal network.
+# Configuration and secrets come from .env (copy .env.example).
+name: task-ms
+
+x-api: &api
+  restart: unless-stopped
+  depends_on:
+    db:
+      condition: service_healthy
+  environment: &api-env
+    ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+    TZ: ${TZ:-UTC}
+    # Least-privilege role for requests; schema owner only for startup migrations (D13).
+    ConnectionStrings__TaskTracker: Host=db;Database=tasktracker;Username=tasktracker_app;Password=${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}
+    ConnectionStrings__TaskTrackerMigrations: Host=db;Database=tasktracker;Username=tasktracker_migrator;Password=${MIGRATOR_DB_PASSWORD:?set MIGRATOR_DB_PASSWORD in .env}
+    Jwt__SigningKey: ${JWT_SIGNING_KEY:?set JWT_SIGNING_KEY in .env}
+    # CORS restrains browsers only; the JWT is what protects the endpoints.
+    Cors__AllowedOrigins__0: http://${PUBLIC_HOST:-localhost}:3737
+    Cors__AllowedOrigins__1: http://localhost:4200
+  healthcheck:
+    # The aspnet image has no curl; bash's /dev/tcp is enough for GET /health.
+    test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
+    interval: 5s
+    timeout: 3s
+    retries: 20
+    start_period: 10s
+
+services:
+  db:
+    image: postgres:19-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tasktracker
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      MIGRATOR_DB_PASSWORD: ${MIGRATOR_DB_PASSWORD:?set MIGRATOR_DB_PASSWORD in .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - db-data:/var/lib/postgresql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # TCP check: during first-run init the server only listens on the socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d tasktracker"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    # No ports: see compose.db-port.yml for local 127.0.0.1-only access.
+
+  tasks-api:
+    <<: *api
+    build:
+      context: .
+      dockerfile: src/TaskTracker.Api/Dockerfile
+
+  auth-api:
+    <<: *api
+    build:
+      context: .
+      dockerfile: src/TaskTracker.Auth.Api/Dockerfile
+
+  gateway:
+    build: ./gateway
+    restart: unless-stopped
+    depends_on:
+      tasks-api:
+        condition: service_healthy
+      auth-api:
+        condition: service_healthy
+    ports:
+      - "3700:80"
+
+  web:
+    build:
+      context: .
+      dockerfile: src/TaskTracker.Web/Dockerfile
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ApiBaseUrl: http://${PUBLIC_HOST:-localhost}:3700
+    ports:
+      - "3737:8080"
+
+volumes:
+  db-data:

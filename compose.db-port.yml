@@ -1,0 +1,7 @@
+# Optional, for local development only: expose PostgreSQL on the loopback
+# interface (never a public one).
+#   docker compose -f docker-compose.yml -f compose.db-port.yml up -d
+services:
+  db:
+    ports:
+      - "127.0.0.1:${DB_HOST_PORT:-55432}:5432"
