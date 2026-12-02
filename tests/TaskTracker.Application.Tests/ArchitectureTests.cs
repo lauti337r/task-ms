@@ -10,7 +10,8 @@ public class ArchitectureTests
         var references = typeof(TaskService).Assembly.GetReferencedAssemblies().Select(a => a.Name!);
 
         references.Should().OnlyContain(
-            name => name == "TaskTracker.Domain" || name.StartsWith("System.", StringComparison.Ordinal),
+            // netstandard: BCL facade that code-coverage instrumentation adds.
+            name => name == "TaskTracker.Domain" || name == "netstandard" || name.StartsWith("System.", StringComparison.Ordinal),
             "the application layer defines ports; infrastructure, ASP.NET Core and Npgsql belong to outer layers");
     }
 }
