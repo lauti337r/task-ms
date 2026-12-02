@@ -9,10 +9,16 @@ COPY src/TaskTracker.Domain/TaskTracker.Domain.csproj src/TaskTracker.Domain/
 COPY src/TaskTracker.Application/TaskTracker.Application.csproj src/TaskTracker.Application/
 COPY src/TaskTracker.Infrastructure/TaskTracker.Infrastructure.csproj src/TaskTracker.Infrastructure/
 COPY src/TaskTracker.Api/TaskTracker.Api.csproj src/TaskTracker.Api/
-RUN dotnet restore src/TaskTracker.Api/TaskTracker.Api.csproj
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked \
+    dotnet restore src/TaskTracker.Api/TaskTracker.Api.csproj
 COPY db/migrations db/migrations
-COPY src/ src/
-RUN dotnet publish src/TaskTracker.Api/TaskTracker.Api.csproj -c Release -o /app --no-restore
+# Only this service's projects, so edits to the other services don't bust this layer.
+COPY src/TaskTracker.Domain/ src/TaskTracker.Domain/
+COPY src/TaskTracker.Application/ src/TaskTracker.Application/
+COPY src/TaskTracker.Infrastructure/ src/TaskTracker.Infrastructure/
+COPY src/TaskTracker.Api/ src/TaskTracker.Api/
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked \
+    dotnet publish src/TaskTracker.Api/TaskTracker.Api.csproj -c Release -o /app --no-restore
 
 # ---- runtime ----
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final

@@ -5,7 +5,8 @@
 FROM node:24-alpine AS client
 WORKDIR /client
 COPY client/package.json client/package-lock.json ./
-RUN npm ci --no-audit --no-fund
+RUN --mount=type=cache,id=npm,target=/root/.npm,sharing=locked \
+    npm ci --no-audit --no-fund
 COPY client/ ./
 RUN npx ng build --configuration production
 
@@ -14,9 +15,11 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY src/TaskTracker.Web/TaskTracker.Web.csproj src/TaskTracker.Web/
-RUN dotnet restore src/TaskTracker.Web/TaskTracker.Web.csproj
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked \
+    dotnet restore src/TaskTracker.Web/TaskTracker.Web.csproj
 COPY src/TaskTracker.Web/ src/TaskTracker.Web/
-RUN dotnet publish src/TaskTracker.Web/TaskTracker.Web.csproj -c Release -o /app --no-restore
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked \
+    dotnet publish src/TaskTracker.Web/TaskTracker.Web.csproj -c Release -o /app --no-restore
 
 # ---- runtime: MVC host + Angular build in wwwroot ----
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
