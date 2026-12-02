@@ -39,7 +39,8 @@ public class SchemaMigratorTests(PostgresContainerFixture postgres)
 
         var definition = await ScalarAsync<string>(connection, "SELECT indexdef FROM pg_indexes WHERE indexname = 'ix_tasks_user_due'");
 
-        definition.Should().Contain("(user_id, due_date NULLS LAST, created_at)");
+        // ASC NULLS LAST is the B-tree default, so Postgres prints it without modifiers.
+        definition.Should().Contain("(user_id, due_date, created_at)");
         (await ScalarAsync<long>(connection, "SELECT count(*) FROM pg_indexes WHERE indexname = 'ix_tasks_user_id'")).Should().Be(0, "the composite index covers user_id lookups");
     }
 
