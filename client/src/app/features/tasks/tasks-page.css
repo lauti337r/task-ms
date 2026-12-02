@@ -91,3 +91,12 @@
   color: var(--muted);
   border-top: 1px solid var(--line);
 }
+
+/* The open composer sits on a surface so it reads as one unit, apart from the list. */
+.composer app-task-form {
+  display: block;
+  padding: 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
