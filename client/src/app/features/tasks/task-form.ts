@@ -1,7 +1,7 @@
 import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { FormField, form, maxLength, required, submit, validate } from '@angular/forms/signals';
 import { todayIso } from '../../shared/due-date';
-import { describeError, fieldErrors } from '../../shared/problem-details';
+import { fieldErrors, otherErrors } from '../../shared/problem-details';
 import { TaskStore } from './task-store';
 import { DESCRIPTION_MAX_LENGTH, STATUS_LABELS, TASK_STATUSES, TITLE_MAX_LENGTH, Task, TaskDraft, TaskStatus } from './task.model';
 
@@ -72,11 +72,8 @@ export class TaskForm {
         }
         this.done.emit(saved);
       } catch (error) {
-        const fields = fieldErrors(error);
-        this.serverErrors.set(fields);
-        if (Object.keys(fields).length === 0) {
-          this.error.set(describeError(error));
-        }
+        this.serverErrors.set(fieldErrors(error));
+        this.error.set(otherErrors(error, ['title', 'description', 'dueDate']));
       } finally {
         this.busy.set(false);
       }

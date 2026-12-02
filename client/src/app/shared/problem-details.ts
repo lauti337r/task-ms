@@ -29,7 +29,18 @@ function problemOf(error: unknown): ProblemBody | null {
     : null;
 }
 
-/** Messages for errors the form has no field for (stub until implemented). */
-export function otherErrors(_error: unknown, _shownFields: readonly string[]): string {
-  throw new Error('Not implemented');
+/**
+ * What to show above a form's buttons: messages for field errors the form
+ * has no field for (e.g. "$.dueDate" from a JSON binding failure), or the
+ * general description when the response carries no field errors at all.
+ */
+export function otherErrors(error: unknown, shownFields: readonly string[]): string {
+  const fields = fieldErrors(error);
+  if (Object.keys(fields).length === 0) {
+    return describeError(error);
+  }
+  return Object.entries(fields)
+    .filter(([field]) => !shownFields.includes(field))
+    .map(([, message]) => message)
+    .join(' ');
 }

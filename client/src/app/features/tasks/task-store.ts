@@ -41,6 +41,8 @@ export class TaskStore {
   );
 
   async load(): Promise<void> {
+    // Never leave a previous session's tasks on screen while loading.
+    this.items.set([]);
     this.loading.set(true);
     try {
       this.items.set(await this.api.list());
@@ -51,13 +53,13 @@ export class TaskStore {
 
   async create(draft: TaskDraft): Promise<Task> {
     const created = await this.api.create(draft);
-    this.items.update((items) => [...items, created]);
+    this.items.update((items) => sortLikeServer([...items, created]));
     return created;
   }
 
   async update(id: string, draft: TaskDraft): Promise<Task> {
     const updated = await this.api.update(id, draft);
-    this.items.update((items) => items.map((t) => (t.id === id ? updated : t)));
+    this.items.update((items) => sortLikeServer(items.map((t) => (t.id === id ? updated : t))));
     return updated;
   }
 
@@ -69,4 +71,12 @@ export class TaskStore {
     await this.api.remove(id);
     this.items.update((items) => items.filter((t) => t.id !== id));
   }
+}
+
+/** The API's order: due date ascending with undated tasks last, then creation time. */
+function sortLikeServer(tasks: Task[]): Task[] {
+  return tasks.sort(
+    (a, b) =>
+      (a.dueDate ?? '\uffff').localeCompare(b.dueDate ?? '\uffff') || a.createdAt.localeCompare(b.createdAt),
+  );
 }

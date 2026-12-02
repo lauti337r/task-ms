@@ -33,21 +33,28 @@ export class TaskRow {
     return dueDate ? dueParts(dueDate) : null;
   });
 
-  protected toggleDone(): Promise<void> {
-    return this.run(() => this.store.setStatus(this.task(), this.isDone() ? 'Todo' : 'Done'));
+  protected async toggleDone(event: Event): Promise<void> {
+    const ok = await this.run(() => this.store.setStatus(this.task(), this.isDone() ? 'Todo' : 'Done'));
+    if (!ok) {
+      // The browser already flipped the box; [checked] won't rewrite an unchanged value.
+      (event.target as HTMLInputElement).checked = this.isDone();
+    }
   }
 
-  protected confirmDelete(): Promise<void> {
-    return this.run(() => this.store.remove(this.task().id));
+  protected async confirmDelete(): Promise<void> {
+    await this.run(() => this.store.remove(this.task().id));
   }
 
-  private async run(action: () => Promise<unknown>): Promise<void> {
+  /** Runs a store call, showing any failure on the row. Returns whether it succeeded. */
+  private async run(action: () => Promise<unknown>): Promise<boolean> {
     this.busy.set(true);
     this.error.set('');
     try {
       await action();
+      return true;
     } catch (error) {
       this.error.set(describeError(error));
+      return false;
     } finally {
       this.busy.set(false);
       this.confirming.set(false);

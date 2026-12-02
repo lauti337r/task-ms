@@ -2,7 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormField, form, minLength, pattern, required, submit, validate } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import { AuthStore } from '../../core/auth-store';
-import { describeError, fieldErrors } from '../../shared/problem-details';
+import { fieldErrors, otherErrors } from '../../shared/problem-details';
 
 /** Same pragmatic shape the API checks (UserRules): something@domain.tld. */
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -28,7 +28,7 @@ export class Register {
     required(path.password, { message: 'Choose a password.' });
     minLength(path.password, 8, { message: 'Use at least 8 characters.' });
     validate(path.password, ({ value }) =>
-      value().length >= 8 && !(/[a-z]/i.test(value()) && /\d/.test(value()))
+      value().length >= 8 && !(/\p{L}/u.test(value()) && /\p{Nd}/u.test(value()))
         ? { kind: 'letterAndDigit', message: 'Use at least one letter and one digit.' }
         : undefined,
     );
@@ -45,11 +45,8 @@ export class Register {
         await this.auth.register(email, password);
         await this.router.navigateByUrl('/tasks');
       } catch (error) {
-        const fields = fieldErrors(error);
-        this.serverErrors.set(fields);
-        if (Object.keys(fields).length === 0) {
-          this.error.set(describeError(error));
-        }
+        this.serverErrors.set(fieldErrors(error));
+        this.error.set(otherErrors(error, ['email', 'password']));
       } finally {
         this.busy.set(false);
       }

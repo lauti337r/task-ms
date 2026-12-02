@@ -9,7 +9,7 @@
     }
   </div>
 
-  <input class="check" type="checkbox" [checked]="isDone()" [disabled]="busy()" (change)="toggleDone()"
+  <input class="check" type="checkbox" [checked]="isDone()" [disabled]="busy()" (change)="toggleDone($event)"
          [attr.aria-label]="(isDone() ? 'Reopen ' : 'Complete ') + task().title" />
 
   <div class="body">
