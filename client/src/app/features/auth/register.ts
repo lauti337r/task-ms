@@ -1,11 +1,11 @@
 import { Component, inject, signal } from '@angular/core';
-import { FormField, form, minLength, pattern, required, submit, validate } from '@angular/forms/signals';
+import { FormField, form, pattern, required, submit, validate } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import { AuthStore } from '../../core/auth-store';
+import { EMAIL_PATTERN } from '../../shared/email';
 import { fieldErrors, otherErrors } from '../../shared/problem-details';
 
-/** Same pragmatic shape the API checks (UserRules): something@domain.tld. */
-const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const PASSWORD_MIN_LENGTH = 8;
 
 @Component({
   selector: 'app-register',
@@ -26,12 +26,16 @@ export class Register {
     required(path.email, { message: 'Enter your email.' });
     pattern(path.email, EMAIL_PATTERN, { message: 'Enter a valid email address.' });
     required(path.password, { message: 'Choose a password.' });
-    minLength(path.password, 8, { message: 'Use at least 8 characters.' });
-    validate(path.password, ({ value }) =>
-      value().length >= 8 && !(/\p{L}/u.test(value()) && /\p{Nd}/u.test(value()))
-        ? { kind: 'letterAndDigit', message: 'Use at least one letter and one digit.' }
-        : undefined,
-    );
+    // Same as UserRules.CheckPassword: spaces don't count towards the minimum.
+    validate(path.password, ({ value }) => {
+      if (!value()) return undefined;
+      if (value().replace(/\s/gu, '').length < PASSWORD_MIN_LENGTH) {
+        return { kind: 'minLength', message: `Use at least ${PASSWORD_MIN_LENGTH} characters, not counting spaces.` };
+      }
+      return /\p{L}/u.test(value()) && /\p{Nd}/u.test(value())
+        ? undefined
+        : { kind: 'letterAndDigit', message: 'Use at least one letter and one digit.' };
+    });
   });
 
   protected onSubmit(event: Event): void {

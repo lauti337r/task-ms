@@ -36,9 +36,10 @@ public static partial class UserRules
             return "Password is required.";
         }
 
-        if (password.Length < PasswordMinLength)
+        // Spaces are allowed (passphrases) but don't count towards the minimum.
+        if (password.Count(c => !char.IsWhiteSpace(c)) < PasswordMinLength)
         {
-            return $"Password must be at least {PasswordMinLength} characters.";
+            return $"Password must be at least {PasswordMinLength} characters, not counting spaces.";
         }
 
         if (!password.Any(char.IsLetter))
