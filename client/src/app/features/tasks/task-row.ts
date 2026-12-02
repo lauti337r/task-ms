@@ -1,6 +1,7 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { dueParts, dueState } from '../../shared/due-date';
 import { describeError } from '../../shared/problem-details';
+import { DraftStore } from './draft-store';
 import { TaskForm } from './task-form';
 import { TaskStore } from './task-store';
 import { STATUS_LABELS, Task } from './task.model';
@@ -12,8 +13,9 @@ import { STATUS_LABELS, Task } from './task.model';
   templateUrl: './task-row.html',
   styleUrl: './task-row.css',
 })
-export class TaskRow {
+export class TaskRow implements OnInit {
   private readonly store = inject(TaskStore);
+  private readonly drafts = inject(DraftStore);
 
   readonly task = input.required<Task>();
   readonly today = input.required<string>();
@@ -32,6 +34,11 @@ export class TaskRow {
     const dueDate = this.task().dueDate;
     return dueDate ? dueParts(dueDate) : null;
   });
+
+  ngOnInit(): void {
+    // Reopen the edit form if this task was being saved as the session ended (report B1).
+    if (this.drafts.get(this.task().id)) this.editing.set(true);
+  }
 
   protected async toggleDone(event: Event): Promise<void> {
     const ok = await this.run(() => this.store.setStatus(this.task(), this.isDone() ? 'Todo' : 'Done'));

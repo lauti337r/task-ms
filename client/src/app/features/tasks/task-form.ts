@@ -2,6 +2,7 @@ import { Component, computed, inject, input, linkedSignal, output, signal } from
 import { FormField, form, maxLength, required, submit, validate } from '@angular/forms/signals';
 import { todayIso } from '../../shared/due-date';
 import { fieldErrors, otherErrors } from '../../shared/problem-details';
+import { DraftStore, NEW_TASK } from './draft-store';
 import { TaskStore } from './task-store';
 import { DESCRIPTION_MAX_LENGTH, STATUS_LABELS, TASK_STATUSES, TITLE_MAX_LENGTH, Task, TaskDraft, TaskStatus } from './task.model';
 
@@ -29,6 +30,7 @@ const fromTask = (task: Task | null): TaskFormModel =>
 })
 export class TaskForm {
   private readonly store = inject(TaskStore);
+  private readonly drafts = inject(DraftStore);
 
   readonly task = input<Task | null>(null);
   readonly done = output<Task>();
@@ -41,7 +43,12 @@ export class TaskForm {
   protected readonly error = signal('');
   protected readonly serverErrors = signal<Record<string, string>>({});
 
-  protected readonly model = linkedSignal(() => fromTask(this.task()));
+  private readonly target = computed(() => this.task()?.id ?? NEW_TASK);
+  /** What the user was saving when their session ended (report B1). */
+  private readonly savedDraft = computed(() => this.drafts.get<TaskFormModel>(this.target()));
+  protected readonly restored = computed(() => this.savedDraft() !== null);
+
+  protected readonly model = linkedSignal(() => this.savedDraft() ?? fromTask(this.task()));
   protected readonly form = form(this.model, (path) => {
     required(path.title, { message: 'Give the task a title.' });
     validate(path.title, ({ value }) =>
@@ -62,10 +69,13 @@ export class TaskForm {
       this.busy.set(true);
       this.error.set('');
       this.serverErrors.set({});
+      // Saved before sending: on a 401 the interceptor signs out before this catch runs.
+      this.drafts.save(this.target(), this.model());
       try {
         const task = this.task();
         const draft = toDraft(this.model());
         const saved = task ? await this.store.update(task.id, draft) : await this.store.create(draft);
+        this.drafts.clear();
         if (!task) {
           this.model.set(blank());
           this.form().reset();
@@ -78,6 +88,11 @@ export class TaskForm {
         this.busy.set(false);
       }
     });
+  }
+
+  protected cancel(): void {
+    this.drafts.clear();
+    this.cancelled.emit();
   }
 }
 

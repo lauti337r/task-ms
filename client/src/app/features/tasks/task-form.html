@@ -1,4 +1,8 @@
 <form class="task-form" novalidate (submit)="onSubmit($event)">
+  @if (restored()) {
+    <p class="notice" role="status">Your session ended before this was saved. Check it and save again.</p>
+  }
+
   <label class="field">
     <span class="field-label">Title</span>
     <input data-field="title" autocomplete="off" [formField]="form.title"
@@ -51,6 +55,6 @@
     <button class="button primary" type="submit" [disabled]="busy()">
       {{ editing() ? 'Save changes' : 'Add task' }}
     </button>
-    <button class="button quiet" type="button" data-action="cancel" (click)="cancelled.emit()">Cancel</button>
+    <button class="button quiet" type="button" data-action="cancel" (click)="cancel()">Cancel</button>
   </div>
 </form>

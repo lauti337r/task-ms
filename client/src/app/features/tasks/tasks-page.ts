@@ -1,6 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { dueParts, dueState, todayIso } from '../../shared/due-date';
 import { describeError } from '../../shared/problem-details';
+import { DraftStore, NEW_TASK } from './draft-store';
 import { TaskForm } from './task-form';
 import { TaskRow } from './task-row';
 import { StatusFilter, TaskStore } from './task-store';
@@ -16,7 +17,8 @@ export class TasksPage implements OnInit {
   protected readonly store = inject(TaskStore);
 
   protected readonly today = todayIso();
-  protected readonly adding = signal(false);
+  /** Reopened when a new task was being saved as the session ended (report B1). */
+  protected readonly adding = signal(inject(DraftStore).get(NEW_TASK) !== null);
   protected readonly loadError = signal('');
   protected readonly filters: { value: StatusFilter; label: string }[] = [
     { value: 'All', label: 'All' },
