@@ -153,6 +153,17 @@ describe('TaskForm', () => {
     expect(TestBed.inject(DraftStore).get(NEW_TASK)).toBeNull();
   });
 
+  it('forgets the draft when the save fails for another reason', async () => {
+    // The form stays open with the text; a leftover draft would come back later as "session ended".
+    const fixture = await render();
+    store.create.mockRejectedValue(new HttpErrorResponse({ status: 400, error: { errors: { title: ['Title is required.'] } } }));
+
+    type(fixture, '[data-field=title]', 'Rejected');
+    await save(fixture);
+
+    expect(TestBed.inject(DraftStore).get(NEW_TASK)).toBeNull();
+  });
+
   it('restores a saved draft and says why', async () => {
     const fixture = await render(null, { title: 'Plan the offsite', description: 'Long text', status: 'InProgress', dueDate: '' });
 
