@@ -21,6 +21,20 @@ function watchConsole(page: Page): string[] {
   return problems;
 }
 
+// Delete tasks this suite created, even when a test failed half-way, so the
+// seeded demo data stays clean for the live demo. One extra login per run.
+test.afterAll(async ({ request, baseURL }) => {
+  const { apiBaseUrl } = (await (await request.get(`${baseURL}/config.json`)).json()) as { apiBaseUrl: string };
+  const api = apiBaseUrl || baseURL;
+  const login = await request.post(`${api}/api/auth/login`, { data: { email: 'demo@tasktracker.dev', password: 'Demo1234!' } });
+  const { token } = (await login.json()) as { token: string };
+  const headers = { Authorization: `Bearer ${token}` };
+  const tasks = (await (await request.get(`${api}/api/tasks`, { headers })).json()) as { id: string; title: string }[];
+  for (const task of tasks.filter((t) => t.title.startsWith('Playwright '))) {
+    await request.delete(`${api}/api/tasks/${task.id}`, { headers });
+  }
+});
+
 function todayIso(): string {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
