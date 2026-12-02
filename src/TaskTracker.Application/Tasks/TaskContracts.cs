@@ -10,10 +10,10 @@ namespace TaskTracker.Application.Tasks;
 public sealed class CreateTaskRequest
 {
     [Required(ErrorMessage = "Title is required.")]
-    [MaxLength(TaskRules.TitleMaxLength, ErrorMessage = "Title must be at most 100 characters.")]
+    [MaxLength(TaskRules.TitleMaxLength, ErrorMessage = "Title must be at most {1} characters.")]
     public string? Title { get; init; }
 
-    [MaxLength(TaskRules.DescriptionMaxLength, ErrorMessage = "Description must be at most 500 characters.")]
+    [MaxLength(TaskRules.DescriptionMaxLength, ErrorMessage = "Description must be at most {1} characters.")]
     public string? Description { get; init; }
 
     /// <summary>Defaults to Todo when omitted.</summary>
@@ -25,10 +25,10 @@ public sealed class CreateTaskRequest
 public sealed class UpdateTaskRequest
 {
     [Required(ErrorMessage = "Title is required.")]
-    [MaxLength(TaskRules.TitleMaxLength, ErrorMessage = "Title must be at most 100 characters.")]
+    [MaxLength(TaskRules.TitleMaxLength, ErrorMessage = "Title must be at most {1} characters.")]
     public string? Title { get; init; }
 
-    [MaxLength(TaskRules.DescriptionMaxLength, ErrorMessage = "Description must be at most 500 characters.")]
+    [MaxLength(TaskRules.DescriptionMaxLength, ErrorMessage = "Description must be at most {1} characters.")]
     public string? Description { get; init; }
 
     [Required(ErrorMessage = "Status is required.")]

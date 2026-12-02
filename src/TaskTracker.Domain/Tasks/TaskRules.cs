@@ -29,8 +29,13 @@ public static class TaskRules
     public static string? CheckDueDate(DateOnly? dueDate, DateOnly today) =>
         dueDate < today ? "Due date cannot be in the past." : null;
 
-    public static string? CheckStatus(TaskItemStatus? status, bool required) =>
-        throw new NotImplementedException();
+    /// <summary>Only the three defined statuses exist; a missing one is fine unless required.</summary>
+    public static string? CheckStatus(TaskItemStatus? status, bool required) => status switch
+    {
+        null => required ? "Status is required." : null,
+        { } value when !Enum.IsDefined(value) => "Status must be Todo, InProgress or Done.",
+        _ => null,
+    };
 
     public static string NormalizeTitle(string title) => title.Trim();
 
