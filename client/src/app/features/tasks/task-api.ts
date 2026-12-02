@@ -1,5 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Service, inject } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { AppConfig } from '../../core/app-config';
 import { Task, TaskDraft } from './task.model';
 
@@ -10,18 +11,22 @@ export class TaskApi {
   private readonly config = inject(AppConfig);
 
   list(): Promise<Task[]> {
-    throw new Error('not implemented');
+    return firstValueFrom(this.http.get<Task[]>(this.url()));
   }
 
   create(draft: TaskDraft): Promise<Task> {
-    throw new Error('not implemented');
+    return firstValueFrom(this.http.post<Task>(this.url(), draft));
   }
 
   update(id: string, draft: TaskDraft): Promise<Task> {
-    throw new Error('not implemented');
+    return firstValueFrom(this.http.put<Task>(this.url(id), draft));
   }
 
-  remove(id: string): Promise<void> {
-    throw new Error('not implemented');
+  async remove(id: string): Promise<void> {
+    await firstValueFrom(this.http.delete<void>(this.url(id)));
+  }
+
+  private url(id?: string): string {
+    return this.config.apiUrl(id ? `/api/tasks/${encodeURIComponent(id)}` : '/api/tasks');
   }
 }

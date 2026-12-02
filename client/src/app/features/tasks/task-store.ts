@@ -4,7 +4,11 @@ import { Task, TaskDraft, TaskStatus } from './task.model';
 
 export type StatusFilter = TaskStatus | 'All';
 
-/** The signed-in user's tasks as signals, plus the status filter (D11). */
+/**
+ * The signed-in user's tasks as signals, plus the status filter (D11).
+ * The list only changes after the server confirms, so the UI never shows
+ * a state the backend rejected.
+ */
 @Service()
 export class TaskStore {
   private readonly api = inject(TaskApi);
@@ -13,27 +17,56 @@ export class TaskStore {
   readonly tasks = this.items.asReadonly();
   readonly loading = signal(false);
   readonly filter = signal<StatusFilter>('All');
-  readonly visible = computed<Task[]>(() => []);
-  readonly counts = computed<Record<StatusFilter, number>>(() => ({ All: 0, Todo: 0, InProgress: 0, Done: 0 }));
-  readonly nextUp = computed<Task | null>(() => null);
+
+  readonly visible = computed(() => {
+    const filter = this.filter();
+    return filter === 'All' ? this.items() : this.items().filter((t) => t.status === filter);
+  });
+
+  readonly counts = computed(() => {
+    const counts: Record<StatusFilter, number> = { All: 0, Todo: 0, InProgress: 0, Done: 0 };
+    for (const task of this.items()) {
+      counts.All++;
+      counts[task.status]++;
+    }
+    return counts;
+  });
+
+  /** The open task with the earliest due date: "what do I need to do next?" */
+  readonly nextUp = computed(
+    () =>
+      this.items()
+        .filter((t) => t.status !== 'Done' && t.dueDate !== null)
+        .sort((a, b) => a.dueDate!.localeCompare(b.dueDate!))[0] ?? null,
+  );
 
   async load(): Promise<void> {
-    throw new Error('not implemented');
+    this.loading.set(true);
+    try {
+      this.items.set(await this.api.list());
+    } finally {
+      this.loading.set(false);
+    }
   }
 
   async create(draft: TaskDraft): Promise<Task> {
-    throw new Error('not implemented');
+    const created = await this.api.create(draft);
+    this.items.update((items) => [...items, created]);
+    return created;
   }
 
   async update(id: string, draft: TaskDraft): Promise<Task> {
-    throw new Error('not implemented');
+    const updated = await this.api.update(id, draft);
+    this.items.update((items) => items.map((t) => (t.id === id ? updated : t)));
+    return updated;
   }
 
-  async setStatus(task: Task, status: TaskStatus): Promise<Task> {
-    throw new Error('not implemented');
+  setStatus(task: Task, status: TaskStatus): Promise<Task> {
+    return this.update(task.id, { title: task.title, description: task.description, status, dueDate: task.dueDate });
   }
 
   async remove(id: string): Promise<void> {
-    throw new Error('not implemented');
+    await this.api.remove(id);
+    this.items.update((items) => items.filter((t) => t.id !== id));
   }
 }
