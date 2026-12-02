@@ -1,0 +1,19 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TaskTracker.Api/TaskTracker.Api.csproj" />
+    <Project Path="src/TaskTracker.Application/TaskTracker.Application.csproj" />
+    <Project Path="src/TaskTracker.Auth.Api/TaskTracker.Auth.Api.csproj" />
+    <Project Path="src/TaskTracker.Domain/TaskTracker.Domain.csproj" />
+    <Project Path="src/TaskTracker.Infrastructure/TaskTracker.Infrastructure.csproj" />
+    <Project Path="src/TaskTracker.Web/TaskTracker.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TaskTracker.Api.Tests/TaskTracker.Api.Tests.csproj" />
+    <Project Path="tests/TaskTracker.Application.Tests/TaskTracker.Application.Tests.csproj" />
+    <Project Path="tests/TaskTracker.Auth.Api.Tests/TaskTracker.Auth.Api.Tests.csproj" />
+    <Project Path="tests/TaskTracker.Domain.Tests/TaskTracker.Domain.Tests.csproj" />
+    <Project Path="tests/TaskTracker.Infrastructure.Tests/TaskTracker.Infrastructure.Tests.csproj" />
+    <Project Path="tests/TaskTracker.TestSupport/TaskTracker.TestSupport.csproj" />
+    <Project Path="tests/TaskTracker.Web.Tests/TaskTracker.Web.Tests.csproj" />
+  </Folder>
+</Solution>

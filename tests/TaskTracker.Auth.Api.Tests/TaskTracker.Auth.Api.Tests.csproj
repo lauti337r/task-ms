@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="NSubstitute" />
+    <PackageReference Include="NSubstitute.Analyzers.CSharp" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TaskTracker.Auth.Api\TaskTracker.Auth.Api.csproj" />
+    <ProjectReference Include="..\TaskTracker.TestSupport\TaskTracker.TestSupport.csproj" />
+  </ItemGroup>
+</Project>
