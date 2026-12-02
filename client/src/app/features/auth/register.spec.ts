@@ -48,7 +48,17 @@ describe('Register', () => {
 
     await fill(fixture, 'new@example.com', 'abc1');
 
-    expect(text(fixture)).toContain('Use at least 8 characters.');
+    expect(text(fixture)).toContain('Use at least 8 characters, not counting spaces.');
+  });
+
+  it('does not count spaces towards the 8 characters, as the API does', async () => {
+    // Report B10: "        1a" was accepted.
+    const { fixture } = await render();
+
+    await fill(fixture, 'new@example.com', '        1a');
+
+    expect(text(fixture)).toContain('Use at least 8 characters, not counting spaces.');
+    expect(register).not.toHaveBeenCalled();
   });
 
   it('creates the account and opens the task list', async () => {

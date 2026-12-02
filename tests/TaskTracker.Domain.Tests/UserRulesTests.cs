@@ -44,6 +44,7 @@ public class UserRulesTests
     [Theory]
     [InlineData("abcdefg1")]
     [InlineData("Demo1234!")]
+    [InlineData("correct horse 1")]
     public void CheckPassword_WithLetterDigitAndEightChars_IsValid(string password)
     {
         UserRules.CheckPassword(password).Should().BeNull();
@@ -52,7 +53,10 @@ public class UserRulesTests
     [Theory]
     [InlineData(null, "Password is required.")]
     [InlineData("", "Password is required.")]
-    [InlineData("abc123", "Password must be at least 8 characters.")]
+    [InlineData("abc123", "Password must be at least 8 characters, not counting spaces.")]
+    // Report B10: spaces made "        1a" long enough.
+    [InlineData("        1a", "Password must be at least 8 characters, not counting spaces.")]
+    [InlineData("a b c 1 2 3 4", "Password must be at least 8 characters, not counting spaces.")]
     [InlineData("abcdefgh", "Password must contain at least one digit.")]
     [InlineData("12345678", "Password must contain at least one letter.")]
     public void CheckPassword_WhenPolicyNotMet_ReturnsError(string? password, string expected)

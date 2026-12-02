@@ -32,6 +32,19 @@ describe('Login', () => {
     expect(login).not.toHaveBeenCalled();
   });
 
+  it('checks the email format before asking the server', async () => {
+    // Report B7: a mistyped address came back as "Email or password is incorrect."
+    const { fixture } = await render();
+
+    type(fixture, 'input[type=email]', 'notanemail');
+    type(fixture, 'input[type=password]', 'Demo1234!');
+    submit(fixture);
+    await fixture.whenStable();
+
+    expect(text(fixture)).toContain('Enter a valid email address.');
+    expect(login).not.toHaveBeenCalled();
+  });
+
   it('signs in and opens the task list', async () => {
     const { fixture, navigate } = await render();
     login.mockResolvedValue(undefined);

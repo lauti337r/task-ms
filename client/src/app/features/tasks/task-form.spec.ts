@@ -46,6 +46,32 @@ describe('TaskForm', () => {
     expect(store.create).not.toHaveBeenCalled();
   });
 
+  it('treats a title of only spaces as missing', async () => {
+    // Report B6: spaces passed the form and came back from the server as a different message.
+    const fixture = await render();
+
+    type(fixture, '[data-field=title]', '   ');
+    await save(fixture);
+
+    expect(text(fixture)).toContain('Give the task a title.');
+    expect(query(fixture, '[data-field=title]').getAttribute('aria-invalid')).toBe('true');
+    expect(store.create).not.toHaveBeenCalled();
+  });
+
+  it('never cuts off a long description: it counts characters and refuses to save over 500', async () => {
+    // Report B8: a native maxlength silently dropped the end of a pasted text.
+    const fixture = await render();
+
+    type(fixture, '[data-field=title]', 'Long note');
+    type(fixture, '[data-field=description]', 'd'.repeat(600));
+    await save(fixture);
+
+    expect(query(fixture, '[data-field=description]').hasAttribute('maxlength')).toBe(false);
+    expect(query(fixture, '.counter').textContent?.trim()).toBe('600 / 500');
+    expect(text(fixture)).toContain('Use at most 500 characters.');
+    expect(store.create).not.toHaveBeenCalled();
+  });
+
   it('limits the title to 100 characters', async () => {
     const fixture = await render();
 
