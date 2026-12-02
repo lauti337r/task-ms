@@ -1,5 +1,8 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { click, queryAll, text } from '../../../testing/dom';
+import { click, query, queryAll, text } from '../../../testing/dom';
+import { AuthStore } from '../../core/auth-store';
+import { DraftStore, NEW_TASK } from './draft-store';
 import { TaskApi } from './task-api';
 import { TasksPage } from './tasks-page';
 import { aTask } from './testing';
@@ -9,10 +12,15 @@ describe('TasksPage', () => {
     aTask({ id: 'a', title: 'Prepare report', status: 'InProgress', dueDate: '2099-01-02' }),
     aTask({ id: 'b', title: 'Pay bill', status: 'Done' }),
     aTask({ id: 'c', title: 'Book dentist', status: 'Todo', dueDate: '2099-01-05' }),
-  ]) {
+  ], savedDraft?: { target: string; value: object }) {
+    sessionStorage.clear();
     TestBed.configureTestingModule({
-      providers: [{ provide: TaskApi, useValue: { list: vi.fn().mockResolvedValue(tasks) } }],
+      providers: [
+        { provide: TaskApi, useValue: { list: vi.fn().mockResolvedValue(tasks) } },
+        { provide: AuthStore, useValue: { email: signal('me@example.com') } },
+      ],
     });
+    if (savedDraft) TestBed.inject(DraftStore).save(savedDraft.target, savedDraft.value);
     const fixture = TestBed.createComponent(TasksPage);
     await fixture.whenStable();
     await fixture.whenStable();
@@ -52,5 +60,19 @@ describe('TasksPage', () => {
     const fixture = await render([]);
 
     expect(text(fixture)).toContain('No tasks yet');
+  });
+
+  it('reopens the New task form with a draft saved before the session ended', async () => {
+    const fixture = await render(undefined, {
+      target: NEW_TASK, value: { title: 'Plan the offsite', description: '', status: 'Todo', dueDate: '' },
+    });
+
+    expect(query<HTMLInputElement>(fixture, '.composer [data-field=title]').value).toBe('Plan the offsite');
+  });
+
+  it('keeps the New task form closed without a saved draft', async () => {
+    const fixture = await render();
+
+    expect(queryAll(fixture, '.composer app-task-form')).toHaveLength(0);
   });
 });

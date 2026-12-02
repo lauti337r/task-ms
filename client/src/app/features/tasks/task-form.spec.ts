@@ -1,7 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { click, query, select, submit, text, type } from '../../../testing/dom';
+import { AuthStore } from '../../core/auth-store';
 import { todayIso } from '../../shared/due-date';
+import { DraftStore, NEW_TASK } from './draft-store';
 import { TaskForm } from './task-form';
 import { TaskStore } from './task-store';
 import { aTask } from './testing';
@@ -12,10 +15,17 @@ describe('TaskForm', () => {
   const today = todayIso();
   const yesterday = todayIso(new Date(Date.now() - 86_400_000));
 
-  async function render(task: Task | null = null): Promise<ComponentFixture<TaskForm>> {
+  async function render(task: Task | null = null, savedDraft?: object): Promise<ComponentFixture<TaskForm>> {
     store.create.mockReset();
     store.update.mockReset();
-    TestBed.configureTestingModule({ providers: [{ provide: TaskStore, useValue: store }] });
+    sessionStorage.clear();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: TaskStore, useValue: store },
+        { provide: AuthStore, useValue: { email: signal('me@example.com') } },
+      ],
+    });
+    if (savedDraft) TestBed.inject(DraftStore).save(task?.id ?? NEW_TASK, savedDraft);
     const fixture = TestBed.createComponent(TaskForm);
     fixture.componentRef.setInput('task', task);
     await fixture.whenStable();
@@ -116,5 +126,58 @@ describe('TaskForm', () => {
     click(fixture, 'button[data-action=cancel]');
 
     expect(cancelled).toHaveBeenCalled();
+  });
+
+  // ---- Drafts survive an expired session (report B1) ----
+
+  it('keeps what the user typed when the session expires during save', async () => {
+    const fixture = await render();
+    store.create.mockRejectedValue(new HttpErrorResponse({ status: 401 }));
+
+    type(fixture, '[data-field=title]', 'Plan the offsite');
+    type(fixture, '[data-field=description]', 'A long description I do not want to type again.');
+    await save(fixture);
+
+    expect(TestBed.inject(DraftStore).get(NEW_TASK)).toEqual({
+      title: 'Plan the offsite', description: 'A long description I do not want to type again.', status: 'Todo', dueDate: '',
+    });
+  });
+
+  it('forgets the draft once the server confirms the save', async () => {
+    const fixture = await render();
+    store.create.mockResolvedValue(aTask());
+
+    type(fixture, '[data-field=title]', 'Saved');
+    await save(fixture);
+
+    expect(TestBed.inject(DraftStore).get(NEW_TASK)).toBeNull();
+  });
+
+  it('restores a saved draft and says why', async () => {
+    const fixture = await render(null, { title: 'Plan the offsite', description: 'Long text', status: 'InProgress', dueDate: '' });
+
+    expect(query<HTMLInputElement>(fixture, '[data-field=title]').value).toBe('Plan the offsite');
+    expect(query<HTMLTextAreaElement>(fixture, '[data-field=description]').value).toBe('Long text');
+    expect(query(fixture, '.notice').textContent).toContain('Your session ended before this was saved.');
+  });
+
+  it('restores a saved draft of the task being edited', async () => {
+    const fixture = await render(aTask(), { title: 'Renew passport this week', description: '', status: 'Todo', dueDate: '' });
+
+    expect(query<HTMLInputElement>(fixture, '[data-field=title]').value).toBe('Renew passport this week');
+  });
+
+  it('shows no notice without a saved draft', async () => {
+    const fixture = await render();
+
+    expect(text(fixture)).not.toContain('Your session ended');
+  });
+
+  it('cancel discards the saved draft', async () => {
+    const fixture = await render(null, { title: 'Never mind', description: '', status: 'Todo', dueDate: '' });
+
+    click(fixture, 'button[data-action=cancel]');
+
+    expect(TestBed.inject(DraftStore).get(NEW_TASK)).toBeNull();
   });
 });

@@ -1,5 +1,8 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { click, query, queryAll, text } from '../../../testing/dom';
+import { AuthStore } from '../../core/auth-store';
+import { DraftStore } from './draft-store';
 import { TaskRow } from './task-row';
 import { TaskStore } from './task-store';
 import { aTask } from './testing';
@@ -8,9 +11,16 @@ import { Task } from './task.model';
 describe('TaskRow', () => {
   const store = { setStatus: vi.fn(), remove: vi.fn(), create: vi.fn(), update: vi.fn() };
 
-  async function render(task: Task, today = '2026-03-09'): Promise<ComponentFixture<TaskRow>> {
+  async function render(task: Task, today = '2026-03-09', savedDraft?: object): Promise<ComponentFixture<TaskRow>> {
     Object.values(store).forEach((fn) => fn.mockReset());
-    TestBed.configureTestingModule({ providers: [{ provide: TaskStore, useValue: store }] });
+    sessionStorage.clear();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: TaskStore, useValue: store },
+        { provide: AuthStore, useValue: { email: signal('me@example.com') } },
+      ],
+    });
+    if (savedDraft) TestBed.inject(DraftStore).save(task.id, savedDraft);
     const fixture = TestBed.createComponent(TaskRow);
     fixture.componentRef.setInput('task', task);
     fixture.componentRef.setInput('today', today);
@@ -116,5 +126,11 @@ describe('TaskRow', () => {
 
     expect(store.remove).not.toHaveBeenCalled();
     expect(text(fixture)).not.toContain('Delete this task?');
+  });
+
+  it('reopens the edit form when a draft of this task was saved before the session ended', async () => {
+    const fixture = await render(aTask(), undefined, { title: 'Renew passport this week', description: '', status: 'Todo', dueDate: '' });
+
+    expect(query<HTMLInputElement>(fixture, 'app-task-form [data-field=title]').value).toBe('Renew passport this week');
   });
 });
