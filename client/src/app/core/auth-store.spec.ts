@@ -72,6 +72,16 @@ describe('AuthStore', () => {
     expect(store.email()).toBe('demo@tasktracker.dev');
   });
 
+  it('exposes when the session expires, and nothing once signed out', () => {
+    const expiresAt = inOneHour();
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ token: 'saved', expiresAt, email: 'demo@tasktracker.dev' }));
+    const store = createStore();
+
+    expect(store.expiresAt()).toBe(expiresAt);
+    store.logout();
+    expect(store.expiresAt()).toBeNull();
+  });
+
   it('treats an expired session as signed out', () => {
     localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ token: 'old', expiresAt: new Date(Date.now() - 1000).toISOString(), email: 'x@y.z' }));
 
