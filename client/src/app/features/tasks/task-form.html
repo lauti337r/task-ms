@@ -27,15 +27,6 @@
 
   <div class="pair">
     <label class="field">
-      <span class="field-label">Status</span>
-      <select data-field="status" [formField]="form.status">
-        @for (status of statuses; track status) {
-          <option [value]="status">{{ labels[status] }}</option>
-        }
-      </select>
-    </label>
-
-    <label class="field">
       <span class="field-label">Due date <span class="optional">optional</span></span>
       <input data-field="dueDate" type="date" [formField]="form.dueDate"
              [attr.aria-invalid]="form.dueDate().touched() && form.dueDate().invalid()" />

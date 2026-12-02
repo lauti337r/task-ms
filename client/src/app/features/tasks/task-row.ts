@@ -4,9 +4,9 @@ import { otherErrors } from '../../shared/problem-details';
 import { DraftStore } from './draft-store';
 import { TaskForm } from './task-form';
 import { TaskStore } from './task-store';
-import { STATUS_LABELS, Task } from './task.model';
+import { STATUS_LABELS, TASK_STATUSES, Task, TaskStatus } from './task.model';
 
-/** One task: date gutter, complete checkbox, expandable detail, inline edit and confirm-before-delete. */
+/** One task: date gutter, status selector, expandable detail, inline edit and confirm-before-delete. */
 @Component({
   selector: 'app-task-row',
   imports: [TaskForm],
@@ -27,7 +27,8 @@ export class TaskRow implements OnInit {
   protected readonly error = signal('');
 
   protected readonly isDone = computed(() => this.task().status === 'Done');
-  protected readonly statusLabel = computed(() => STATUS_LABELS[this.task().status]);
+  protected readonly statuses = TASK_STATUSES;
+  protected readonly labels = STATUS_LABELS;
   protected readonly due = computed(() => (this.isDone() ? 'none' : dueState(this.task().dueDate, this.today())));
   protected readonly overdue = computed(() => this.due() === 'overdue');
   protected readonly date = computed(() => {
@@ -40,11 +41,12 @@ export class TaskRow implements OnInit {
     if (this.drafts.get(this.task().id)) this.editing.set(true);
   }
 
-  protected async toggleDone(event: Event): Promise<void> {
-    const ok = await this.run(() => this.store.setStatus(this.task(), this.isDone() ? 'Todo' : 'Done'));
+  protected async changeStatus(status: TaskStatus, event: Event): Promise<void> {
+    const ok = await this.run(() => this.store.setStatus(this.task(), status));
     if (!ok) {
-      // The browser already flipped the box; [checked] won't rewrite an unchanged value.
-      (event.target as HTMLInputElement).checked = this.isDone();
+      // The browser already moved the selection; [checked] won't rewrite an unchanged value.
+      const group = (event.target as HTMLElement).closest('[role=radiogroup]');
+      group?.querySelectorAll<HTMLInputElement>('input').forEach((input) => (input.checked = input.value === this.task().status));
     }
   }
 

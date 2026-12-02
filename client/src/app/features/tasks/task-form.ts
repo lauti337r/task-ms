@@ -5,21 +5,20 @@ import { todayIso } from '../../shared/due-date';
 import { fieldErrors, otherErrors } from '../../shared/problem-details';
 import { DraftStore, NEW_TASK } from './draft-store';
 import { TaskStore } from './task-store';
-import { DESCRIPTION_MAX_LENGTH, STATUS_LABELS, TASK_STATUSES, TITLE_MAX_LENGTH, Task, TaskDraft, TaskStatus } from './task.model';
+import { DESCRIPTION_MAX_LENGTH, TITLE_MAX_LENGTH, Task, TaskDraft } from './task.model';
 
 interface TaskFormModel {
   title: string;
   description: string;
-  status: TaskStatus;
   /** yyyy-MM-dd or '' (Signal Forms models avoid null). */
   dueDate: string;
 }
 
-const blank = (): TaskFormModel => ({ title: '', description: '', status: 'Todo', dueDate: '' });
+const blank = (): TaskFormModel => ({ title: '', description: '', dueDate: '' });
 
 const fromTask = (task: Task | null): TaskFormModel =>
   task
-    ? { title: task.title, description: task.description ?? '', status: task.status, dueDate: task.dueDate ?? '' }
+    ? { title: task.title, description: task.description ?? '', dueDate: task.dueDate ?? '' }
     : blank();
 
 /** Create (no task) or edit (with task). Mirrors the API's rules so normal use never hits a 400. */
@@ -37,8 +36,6 @@ export class TaskForm {
   readonly done = output<Task>();
   readonly cancelled = output<void>();
 
-  protected readonly statuses = TASK_STATUSES;
-  protected readonly labels = STATUS_LABELS;
   protected readonly editing = computed(() => this.task() !== null);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
@@ -78,7 +75,7 @@ export class TaskForm {
       this.drafts.save(this.target(), this.model());
       try {
         const task = this.task();
-        const draft = toDraft(this.model());
+        const draft = toDraft(this.model(), task);
         const saved = task ? await this.store.update(task.id, draft) : await this.store.create(draft);
         this.drafts.clear();
         if (!task) {
@@ -103,11 +100,12 @@ export class TaskForm {
   }
 }
 
-function toDraft(model: TaskFormModel): TaskDraft {
+/** Status isn't edited here (the row's selector owns it), so an edit keeps the task's current one. */
+function toDraft(model: TaskFormModel, task: Task | null): TaskDraft {
   return {
     title: model.title.trim(),
     description: model.description.trim() || null,
-    status: model.status,
+    status: task?.status ?? 'Todo',
     dueDate: model.dueDate || null,
   };
 }

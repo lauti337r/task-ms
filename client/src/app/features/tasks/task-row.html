@@ -9,22 +9,27 @@
     }
   </div>
 
-  <input class="check" type="checkbox" [checked]="isDone()" [disabled]="busy()" (change)="toggleDone($event)"
-         [attr.aria-label]="(isDone() ? 'Reopen ' : 'Complete ') + task().title" />
-
   <div class="body">
     <button class="title" type="button" [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">
       {{ task().title }}
     </button>
-    <p class="meta">
-      <span class="status" [attr.data-status]="task().status">{{ statusLabel() }}</span>
+    <div class="meta">
+      <div class="status-switch" role="radiogroup" [attr.aria-label]="'Status of ' + task().title">
+        @for (status of statuses; track status) {
+          <label [attr.data-status]="status">
+            <input type="radio" [name]="'status-' + task().id" [value]="status" [checked]="task().status === status"
+                   [disabled]="busy()" (change)="changeStatus(status, $event)" />
+            {{ labels[status] }}
+          </label>
+        }
+      </div>
       @if (overdue()) {
         <span class="flag">Overdue</span>
       }
       @if (task().dueDate) {
         <span class="visually-hidden">Due {{ task().dueDate }}</span>
       }
-    </p>
+    </div>
 
     @if (editing()) {
       <app-task-form [task]="task()" (done)="editing.set(false)" (cancelled)="editing.set(false)" />
