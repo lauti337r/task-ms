@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
 import { FormField, form, maxLength, required, submit, validate } from '@angular/forms/signals';
 import { todayIso } from '../../shared/due-date';
 import { fieldErrors, otherErrors } from '../../shared/problem-details';
@@ -49,7 +49,11 @@ export class TaskForm {
   private readonly savedDraft = computed(() => this.drafts.get<TaskFormModel>(this.target()));
   protected readonly restored = computed(() => this.savedDraft() !== null);
 
-  protected readonly model = linkedSignal(() => this.savedDraft() ?? fromTask(this.task()));
+  // Reset only for a different task: a newer copy of the same one (after a 409) keeps the edit.
+  protected readonly model = linkedSignal({
+    source: this.target,
+    computation: () => untracked(() => this.savedDraft() ?? fromTask(this.task())),
+  });
   protected readonly form = form(this.model, (path) => {
     required(path.title, { message: 'Give the task a title.' });
     validate(path.title, ({ value }) =>

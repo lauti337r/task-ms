@@ -1,6 +1,6 @@
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { dueParts, dueState } from '../../shared/due-date';
-import { describeError } from '../../shared/problem-details';
+import { otherErrors } from '../../shared/problem-details';
 import { DraftStore } from './draft-store';
 import { TaskForm } from './task-form';
 import { TaskStore } from './task-store';
@@ -60,7 +60,8 @@ export class TaskRow implements OnInit {
       await action();
       return true;
     } catch (error) {
-      this.error.set(describeError(error));
+      // The row has no fields, so every field message (e.g. a 409 on updatedAt) is shown.
+      this.error.set(otherErrors(error, []));
       return false;
     } finally {
       this.busy.set(false);

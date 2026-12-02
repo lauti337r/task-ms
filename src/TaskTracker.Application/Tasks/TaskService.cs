@@ -101,7 +101,7 @@ public sealed class TaskService(ITaskRepository tasks, TimeProvider clock) : ITa
             : Result.NotFound();
 
     private static Result<TaskResponse> ChangedElsewhere() =>
-        Result<TaskResponse>.Conflict("updatedAt", "This task was changed somewhere else. Reload to see the latest version.");
+        Result<TaskResponse>.Conflict("updatedAt", "This task was changed somewhere else. Check the latest version and try again.");
 
     /// <summary>
     /// The current time rounded down to whole microseconds, the precision PostgreSQL

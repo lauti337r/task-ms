@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Service, computed, inject, signal } from '@angular/core';
 import { TaskApi } from './task-api';
 import { Task, TaskDraft, TaskStatus } from './task.model';
@@ -57,14 +58,30 @@ export class TaskStore {
     return created;
   }
 
+  /**
+   * Sends the updatedAt of the copy on screen; the server refuses (409) if the
+   * task changed since. Then the latest copy replaces it and the error is rethrown.
+   */
   async update(id: string, draft: TaskDraft): Promise<Task> {
-    const updated = await this.api.update(id, draft);
-    this.items.update((items) => sortLikeServer(items.map((t) => (t.id === id ? updated : t))));
-    return updated;
+    const onScreen = this.items().find((t) => t.id === id);
+    try {
+      const updated = await this.api.update(id, { ...draft, updatedAt: onScreen?.updatedAt });
+      this.replace(updated);
+      return updated;
+    } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 409) {
+        await this.api.get(id).then((latest) => this.replace(latest), () => undefined);
+      }
+      throw error;
+    }
   }
 
   setStatus(task: Task, status: TaskStatus): Promise<Task> {
     return this.update(task.id, { title: task.title, description: task.description, status, dueDate: task.dueDate });
+  }
+
+  private replace(task: Task): void {
+    this.items.update((items) => sortLikeServer(items.map((t) => (t.id === task.id ? task : t))));
   }
 
   async remove(id: string): Promise<void> {
