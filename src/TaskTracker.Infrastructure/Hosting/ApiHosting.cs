@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 using TaskTracker.Infrastructure.Persistence;
@@ -34,9 +35,12 @@ public static class ApiHosting
         services.AddProblemDetails();
         services.AddHealthChecks();
 
-        // Nothing here uses DataProtection (JWTs are signed with Jwt:SigningKey),
-        // so don't persist keys or warn about it at startup.
+        // Nothing here uses DataProtection (JWTs are signed with Jwt:SigningKey), but
+        // AddAuthentication registers it and its startup service still initialises a
+        // file key ring and warns that the keys are not persisted. Use an in-memory
+        // provider and keep only real errors from that category.
         services.AddDataProtection().UseEphemeralDataProtectionProvider();
+        builder.Logging.AddFilter("Microsoft.AspNetCore.DataProtection", LogLevel.Error);
         services.AddTaskTrackerCore();
 
         AddJwtAuthentication(services);
