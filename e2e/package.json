@@ -1,0 +1,12 @@
+{
+  "name": "tasktracker-e2e",
+  "private": true,
+  "description": "Headless browser smoke test against the running Docker stack.",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  },
+  "type": "module"
+}
