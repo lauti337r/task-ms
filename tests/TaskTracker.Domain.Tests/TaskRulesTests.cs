@@ -95,4 +95,15 @@ public class TaskRulesTests
     {
         TaskRules.NormalizeDescription(input).Should().Be(expected);
     }
+
+    [Theory]
+    [InlineData(TaskItemStatus.Todo, false, null)]
+    [InlineData(TaskItemStatus.Done, true, null)]
+    [InlineData(null, false, null)]
+    [InlineData(null, true, "Status is required.")]
+    [InlineData((TaskItemStatus)3, false, "Status must be Todo, InProgress or Done.")]
+    public void CheckStatus_AllowsOnlyTheThreeStatuses(TaskItemStatus? status, bool required, string? expected)
+    {
+        TaskRules.CheckStatus(status, required).Should().Be(expected);
+    }
 }

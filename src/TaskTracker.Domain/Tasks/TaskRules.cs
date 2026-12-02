@@ -29,6 +29,9 @@ public static class TaskRules
     public static string? CheckDueDate(DateOnly? dueDate, DateOnly today) =>
         dueDate < today ? "Due date cannot be in the past." : null;
 
+    public static string? CheckStatus(TaskItemStatus? status, bool required) =>
+        throw new NotImplementedException();
+
     public static string NormalizeTitle(string title) => title.Trim();
 
     public static string? NormalizeDescription(string? description) =>
