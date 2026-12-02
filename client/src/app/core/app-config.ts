@@ -7,17 +7,22 @@ export interface ClientConfig {
   apiBaseUrl: string;
 }
 
+/**
+ * Runtime configuration, loaded once before the app starts, so the same
+ * build works for any PUBLIC_HOST.
+ */
 @Service()
 export class AppConfig {
   private readonly http = inject(HttpClient);
   private readonly base = signal('');
 
   async load(): Promise<void> {
-    throw new Error('not implemented');
+    const config = await firstValueFrom(this.http.get<ClientConfig>('/config.json'));
+    this.base.set((config.apiBaseUrl ?? '').replace(/\/+$/, ''));
   }
 
   /** Absolute URL for an API path such as "/api/tasks". */
   apiUrl(path: string): string {
-    throw new Error('not implemented');
+    return `${this.base()}${path}`;
   }
 }

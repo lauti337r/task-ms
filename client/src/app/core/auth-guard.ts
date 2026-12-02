@@ -1,9 +1,11 @@
-import { CanActivateFn } from '@angular/router';
+import { inject } from '@angular/core';
+import { CanActivateFn, Router } from '@angular/router';
+import { AuthStore } from './auth-store';
 
-export const authGuard: CanActivateFn = () => {
-  throw new Error('not implemented');
-};
+/** Only signed-in users may enter; everyone else goes to /login. */
+export const authGuard: CanActivateFn = () =>
+  inject(AuthStore).isAuthenticated() || inject(Router).createUrlTree(['/login']);
 
-export const guestGuard: CanActivateFn = () => {
-  throw new Error('not implemented');
-};
+/** Login and register are for signed-out users; signed-in users go to their tasks. */
+export const guestGuard: CanActivateFn = () =>
+  !inject(AuthStore).isAuthenticated() || inject(Router).createUrlTree(['/tasks']);
