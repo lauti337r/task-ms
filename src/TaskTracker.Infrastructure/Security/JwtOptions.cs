@@ -1,3 +1,4 @@
+using System.Text;
 using Microsoft.IdentityModel.Tokens;
 
 namespace TaskTracker.Infrastructure.Security;
@@ -6,6 +7,7 @@ namespace TaskTracker.Infrastructure.Security;
 public sealed class JwtOptions
 {
     public const string SectionName = "Jwt";
+    public const int MinimumKeyBytes = 32;
 
     public string Issuer { get; set; } = "";
 
@@ -16,5 +18,20 @@ public sealed class JwtOptions
 
     public int LifetimeMinutes { get; set; } = 60;
 
-    public TokenValidationParameters CreateValidationParameters() => throw new NotImplementedException();
+    public SymmetricSecurityKey CreateSigningKey() => new(Encoding.UTF8.GetBytes(SigningKey));
+
+    /// <summary>The single definition of what makes a token acceptable.</summary>
+    public TokenValidationParameters CreateValidationParameters() => new()
+    {
+        ValidateIssuer = true,
+        ValidIssuer = Issuer,
+        ValidateAudience = true,
+        ValidAudience = Audience,
+        ValidateLifetime = true,
+        RequireExpirationTime = true,
+        ValidateIssuerSigningKey = true,
+        IssuerSigningKey = CreateSigningKey(),
+        ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+        ClockSkew = TimeSpan.FromSeconds(30),
+    };
 }
