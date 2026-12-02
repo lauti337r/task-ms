@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
 using TaskTracker.Application.Tasks;
 using TaskTracker.TestSupport;
 
@@ -166,6 +168,17 @@ public class TasksApiTests(TasksApiFactory factory) : IClassFixture<TasksApiFact
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         (await response.Content.ReadAsStringAsync(Ct)).Should().Contain("/api/tasks");
+    }
+
+    // ---- Hosting ----
+
+    [Fact]
+    public void DataProtection_IsEphemeral_BecauseTheApiProtectsNothing()
+    {
+        // Avoids the "keys stored in a non-persisted directory" warnings at container start.
+        var provider = factory.Services.GetRequiredService<IDataProtectionProvider>();
+
+        provider.Should().BeOfType<EphemeralDataProtectionProvider>();
     }
 
     private static async Task<TaskResponse> CreateAsync(HttpClient client, string title)
