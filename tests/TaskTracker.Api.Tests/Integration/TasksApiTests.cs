@@ -1,0 +1,185 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Mvc;
+using TaskTracker.Application.Tasks;
+
+namespace TaskTracker.Api.Tests.Integration;
+
+public class TasksApiTests(TasksApiFactory factory) : IClassFixture<TasksApiFactory>
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    // ---- Authentication (AC: anonymous calls get 401) ----
+
+    [Fact]
+    public async Task ListTasks_WithoutToken_Returns401()
+    {
+        var response = await factory.CreateClient().GetAsync("/api/tasks", Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task ListTasks_WithGarbageToken_Returns401()
+    {
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "not.a.jwt");
+
+        var response = await client.GetAsync("/api/tasks", Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    // ---- CRUD ----
+
+    [Fact]
+    public async Task CreateTask_Returns201WithLocationThatCanBeRead()
+    {
+        var client = await factory.CreateClientForNewUserAsync();
+
+        var created = await client.PostAsJsonAsync("/api/tasks", new { title = "Write tests", description = "All of them", status = "InProgress", dueDate = "2099-01-31" }, Ct);
+
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+        created.Headers.Location.Should().NotBeNull();
+        var fetched = await client.GetFromJsonAsync<TaskResponse>(created.Headers.Location, Ct);
+        fetched!.Title.Should().Be("Write tests");
+        fetched.DueDate.Should().Be(new DateOnly(2099, 1, 31));
+    }
+
+    [Fact]
+    public async Task CreateTask_SerialisesStatusAsStringAndDueDateAsIsoDate()
+    {
+        var client = await factory.CreateClientForNewUserAsync();
+
+        var created = await client.PostAsJsonAsync("/api/tasks", new { title = "JSON shape", dueDate = "2099-02-01" }, Ct);
+        var json = await created.Content.ReadAsStringAsync(Ct);
+
+        json.Should().Contain("\"status\":\"Todo\"").And.Contain("\"dueDate\":\"2099-02-01\"");
+    }
+
+    [Fact]
+    public async Task CreateTask_WithoutTitle_Returns400ProblemWithTitleError()
+    {
+        var client = await factory.CreateClientForNewUserAsync();
+
+        var response = await client.PostAsJsonAsync("/api/tasks", new { description = "no title" }, Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(Ct);
+        problem!.Errors.Should().ContainKey("title");
+    }
+
+    [Fact]
+    public async Task CreateTask_WithPastDueDate_Returns400()
+    {
+        var client = await factory.CreateClientForNewUserAsync();
+
+        var response = await client.PostAsJsonAsync("/api/tasks", new { title = "Too late", dueDate = "2000-01-01" }, Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(Ct))!.Errors.Should().ContainKey("dueDate");
+    }
+
+    [Theory]
+    [InlineData("\"Bogus\"")]
+    [InlineData("1")]
+    public async Task CreateTask_WithUnknownStatus_Returns400(string statusJson)
+    {
+        var client = await factory.CreateClientForNewUserAsync();
+        using var body = new StringContent($"{{\"title\":\"x\",\"status\":{statusJson}}}", System.Text.Encoding.UTF8, "application/json");
+
+        var response = await client.PostAsync("/api/tasks", body, Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task UpdateTask_ReturnsUpdatedTask()
+    {
+        var client = await factory.CreateClientForNewUserAsync();
+        var created = await CreateAsync(client, "Before");
+
+        var response = await client.PutAsJsonAsync($"/api/tasks/{created.Id}", new { title = "After", status = "Done" }, Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var updated = await response.Content.ReadFromJsonAsync<TaskResponse>(Ct);
+        updated!.Title.Should().Be("After");
+        updated.Status.Should().Be(Domain.Tasks.TaskItemStatus.Done);
+    }
+
+    [Fact]
+    public async Task DeleteTask_Returns204ThenTaskIsGone()
+    {
+        var client = await factory.CreateClientForNewUserAsync();
+        var created = await CreateAsync(client, "Short-lived");
+
+        (await client.DeleteAsync($"/api/tasks/{created.Id}", Ct)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        (await client.GetAsync($"/api/tasks/{created.Id}", Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    // ---- Ownership (AC: no access to other users' tasks) ----
+
+    [Fact]
+    public async Task AnotherUser_CannotSeeChangeOrDeleteMyTask()
+    {
+        var me = await factory.CreateClientForNewUserAsync();
+        var intruder = await factory.CreateClientForNewUserAsync();
+        var mine = await CreateAsync(me, "Private");
+
+        (await intruder.GetAsync($"/api/tasks/{mine.Id}", Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await intruder.PutAsJsonAsync($"/api/tasks/{mine.Id}", new { title = "Mine now", status = "Done" }, Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await intruder.DeleteAsync($"/api/tasks/{mine.Id}", Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await intruder.GetFromJsonAsync<List<TaskResponse>>("/api/tasks", Ct)).Should().BeEmpty();
+
+        var stillMine = await me.GetFromJsonAsync<TaskResponse>($"/api/tasks/{mine.Id}", Ct);
+        stillMine!.Title.Should().Be("Private");
+    }
+
+    // ---- CORS (browsers only; JWT is the real protection) ----
+
+    [Fact]
+    public async Task Preflight_FromAllowedOrigin_IsAllowed()
+    {
+        var response = await PreflightAsync(TestSupport.TestSettings.AllowedOrigin);
+
+        response.Headers.GetValues("Access-Control-Allow-Origin").Should().Equal(TestSupport.TestSettings.AllowedOrigin);
+    }
+
+    [Fact]
+    public async Task Preflight_FromOtherOrigin_GetsNoCorsHeaders()
+    {
+        var response = await PreflightAsync("http://evil.test");
+
+        response.Headers.Contains("Access-Control-Allow-Origin").Should().BeFalse();
+    }
+
+    // ---- Swagger (Development only) ----
+
+    [Fact]
+    public async Task OpenApiDocument_IsServedUnderTheGatewayPath()
+    {
+        var response = await factory.CreateClient().GetAsync("/swagger/tasks/v1.json", Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await response.Content.ReadAsStringAsync(Ct)).Should().Contain("/api/tasks");
+    }
+
+    private static async Task<TaskResponse> CreateAsync(HttpClient client, string title)
+    {
+        var response = await client.PostAsJsonAsync("/api/tasks", new { title }, Ct);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<TaskResponse>(Ct))!;
+    }
+
+    private async Task<HttpResponseMessage> PreflightAsync(string origin)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Options, "/api/tasks");
+        request.Headers.Add("Origin", origin);
+        request.Headers.Add("Access-Control-Request-Method", "POST");
+        request.Headers.Add("Access-Control-Request-Headers", "authorization,content-type");
+        return await factory.CreateClient().SendAsync(request, Ct);
+    }
+}
