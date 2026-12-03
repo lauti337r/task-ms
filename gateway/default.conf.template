@@ -16,6 +16,8 @@ map $http_origin $cors_allow_origin {
 # with a burst of 10 (typos, a full e2e run). Excess requests get 429.
 limit_req_zone $binary_remote_addr zone=credentials:10m rate=10r/m;
 limit_req_status 429;
+# A refused attempt is expected traffic, not a server error (nginx logs it as "error" by default).
+limit_req_log_level notice;
 
 server {
     listen 80;
