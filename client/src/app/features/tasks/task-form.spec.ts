@@ -15,7 +15,7 @@ describe('TaskForm', () => {
   const today = todayIso();
   const yesterday = todayIso(new Date(Date.now() - 86_400_000));
 
-  async function render(task: Task | null = null, savedDraft?: object): Promise<ComponentFixture<TaskForm>> {
+  async function render(task: Task | null = null, savedDraft?: object, attach = false): Promise<ComponentFixture<TaskForm>> {
     store.create.mockReset();
     store.update.mockReset();
     sessionStorage.clear();
@@ -27,6 +27,8 @@ describe('TaskForm', () => {
     });
     if (savedDraft) TestBed.inject(DraftStore).save(task?.id ?? NEW_TASK, savedDraft);
     const fixture = TestBed.createComponent(TaskForm);
+    // Focus only works on attached elements.
+    if (attach) document.body.appendChild(fixture.nativeElement);
     fixture.componentRef.setInput('task', task);
     await fixture.whenStable();
     return fixture;
@@ -36,6 +38,32 @@ describe('TaskForm', () => {
     submit(fixture);
     await fixture.whenStable();
   }
+
+  // ---- Keyboard and focus (report usability item 6) ----
+
+  it('puts the cursor in the title when it opens', async () => {
+    const fixture = await render(null, undefined, true);
+
+    expect(document.activeElement).toBe(query(fixture, '[data-field=title]'));
+    fixture.nativeElement.remove();
+  });
+
+  it('closes on Escape and discards a saved draft', async () => {
+    const fixture = await render(null, { title: 'Never mind', description: '', dueDate: '' });
+    const cancelled = vi.fn();
+    fixture.componentInstance.cancelled.subscribe(cancelled);
+
+    query(fixture, '[data-field=description]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+    expect(cancelled).toHaveBeenCalled();
+    expect(TestBed.inject(DraftStore).get(NEW_TASK)).toBeNull();
+  });
+
+  it('greys out past days in the date picker (usability item 8)', async () => {
+    const fixture = await render();
+
+    expect(query(fixture, '[data-field=dueDate]').getAttribute('min')).toBe(today);
+  });
 
   it('requires a title', async () => {
     const fixture = await render();
