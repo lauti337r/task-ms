@@ -1,4 +1,4 @@
-<article class="task" [class.overdue]="overdue()" [class.done]="isDone()" [attr.data-due]="due()">
+<article class="task" [class.just-added]="justAdded()" [class.overdue]="overdue()" [class.done]="isDone()" [attr.data-due]="due()">
   <div class="gutter" aria-hidden="true">
     @if (date(); as d) {
       <span class="weekday">{{ d.weekday }}</span>
@@ -35,7 +35,7 @@
     </div>
 
     @if (editing()) {
-      <app-task-form [task]="task()" (done)="editing.set(false)" (cancelled)="editing.set(false)" />
+      <app-task-form [task]="task()" (done)="closeEdit()" (cancelled)="closeEdit()" />
     } @else if (expanded()) {
       <p class="description">{{ task().description || 'No description.' }}</p>
     }
@@ -51,7 +51,7 @@
       <button class="button danger" type="button" data-action="confirm-delete" [disabled]="busy()" (click)="confirmDelete()">Delete</button>
       <button class="button quiet" type="button" data-action="keep" (click)="confirming.set(false)">Keep</button>
     } @else if (!editing()) {
-      <button class="button quiet" type="button" data-action="edit" [attr.aria-label]="'Edit ' + task().title" (click)="editing.set(true)">Edit</button>
+      <button #editButton class="button quiet" type="button" data-action="edit" [attr.aria-label]="'Edit ' + task().title" (click)="editing.set(true)">Edit</button>
       <button class="button quiet" type="button" data-action="delete" [attr.aria-label]="'Delete ' + task().title" (click)="confirming.set(true)">Delete</button>
     }
   </div>

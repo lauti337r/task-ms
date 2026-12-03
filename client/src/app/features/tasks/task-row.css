@@ -8,6 +8,24 @@
   border-top: 1px solid var(--line);
 }
 
+/* The task just added: one brief tint so it can be found after the list re-sorts. */
+.task.just-added {
+  animation: just-added 2.4s ease-out;
+}
+
+@keyframes just-added {
+  from {
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task.just-added {
+    animation: none;
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+}
+
 .gutter {
   display: grid;
   justify-items: center;

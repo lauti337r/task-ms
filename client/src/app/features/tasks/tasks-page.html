@@ -15,9 +15,9 @@
 
   <section class="composer" aria-label="Add a task">
     @if (adding()) {
-      <app-task-form (done)="adding.set(false)" (cancelled)="adding.set(false)" />
+      <app-task-form (done)="closeComposer($event)" (cancelled)="closeComposer()" />
     } @else {
-      <button class="button primary" type="button" data-action="new-task" (click)="adding.set(true)">New task</button>
+      <button #newTaskButton class="button primary" type="button" data-action="new-task" (click)="adding.set(true)">New task</button>
     }
   </section>
 
@@ -28,7 +28,7 @@
   <nav class="filters" aria-label="Filter by status">
     @for (filter of filters; track filter.value) {
       <button type="button" [attr.data-filter]="filter.value" [attr.aria-pressed]="store.filter() === filter.value"
-              (click)="store.filter.set(filter.value)">
+              (click)="setFilter(filter.value)">
         {{ filter.label }} <span class="count">{{ store.counts()[filter.value] }}</span>
       </button>
     }
@@ -45,7 +45,7 @@
   } @else {
     <ul class="list">
       @for (task of store.visible(); track task.id) {
-        <li><app-task-row [task]="task" [today]="today" /></li>
+        <li><app-task-row [task]="task" [today]="today" [justAdded]="task.id === justAdded()" /></li>
       }
     </ul>
   }
