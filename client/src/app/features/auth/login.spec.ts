@@ -45,6 +45,18 @@ describe('Login', () => {
     expect(login).not.toHaveBeenCalled();
   });
 
+  it('still accepts an email with spaces around it', async () => {
+    const { fixture } = await render();
+    login.mockResolvedValue(undefined);
+
+    type(fixture, 'input[type=email]', '  demo@tasktracker.dev ');
+    type(fixture, 'input[type=password]', 'Demo1234!');
+    submit(fixture);
+    await fixture.whenStable();
+
+    expect(login).toHaveBeenCalled();
+  });
+
   it('signs in and opens the task list', async () => {
     const { fixture, navigate } = await render();
     login.mockResolvedValue(undefined);

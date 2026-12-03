@@ -1,8 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
-import { FormField, form, required, submit } from '@angular/forms/signals';
+import { FormField, form, pattern, required, submit } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthStore } from '../../core/auth-store';
+import { EMAIL_PATTERN } from '../../shared/email';
 import { describeError } from '../../shared/problem-details';
 
 @Component({
@@ -22,6 +23,7 @@ export class Login {
   protected readonly model = signal({ email: '', password: '' });
   protected readonly form = form(this.model, (path) => {
     required(path.email, { message: 'Enter your email.' });
+    pattern(path.email, EMAIL_PATTERN, { message: 'Enter a valid email address.' });
     required(path.password, { message: 'Enter your password.' });
   });
 
