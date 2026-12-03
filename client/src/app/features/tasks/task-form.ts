@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
+import { Component, ElementRef, afterNextRender, computed, inject, input, linkedSignal, output, signal, untracked, viewChild } from '@angular/core';
 import { FormField, form, submit, validate } from '@angular/forms/signals';
 import { todayIso } from '../../shared/due-date';
 import { fieldErrors, otherErrors } from '../../shared/problem-details';
@@ -27,6 +27,7 @@ const fromTask = (task: Task | null): TaskFormModel =>
   imports: [FormField],
   templateUrl: './task-form.html',
   styleUrl: './task-form.css',
+  host: { '(keydown.escape)': 'cancel()' },
 })
 export class TaskForm {
   private readonly store = inject(TaskStore);
@@ -38,6 +39,8 @@ export class TaskForm {
 
   protected readonly editing = computed(() => this.task() !== null);
   protected readonly busy = signal(false);
+  protected readonly today = todayIso();
+  private readonly titleInput = viewChild.required<ElementRef<HTMLInputElement>>('titleInput');
   protected readonly error = signal('');
   protected readonly serverErrors = signal<Record<string, string>>({});
 
@@ -74,6 +77,10 @@ export class TaskForm {
         : undefined,
     );
   });
+
+  constructor() {
+    afterNextRender(() => this.titleInput().nativeElement.focus());
+  }
 
   protected onSubmit(event: Event): void {
     event.preventDefault();

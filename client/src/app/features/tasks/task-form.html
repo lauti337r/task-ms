@@ -5,7 +5,7 @@
 
   <label class="field">
     <span class="field-label">Title</span>
-    <input data-field="title" autocomplete="off" [formField]="form.title"
+    <input #titleInput data-field="title" autocomplete="off" [formField]="form.title"
            [attr.aria-invalid]="form.title().touched() && form.title().invalid()" />
     @if (form.title().touched() && form.title().errors().length) {
       <span class="field-error">{{ form.title().errors()[0].message }}</span>
@@ -31,7 +31,7 @@
   <div class="pair">
     <label class="field">
       <span class="field-label">Due date <span class="optional">optional</span></span>
-      <input data-field="dueDate" type="date" [formField]="form.dueDate"
+      <input data-field="dueDate" type="date" [min]="today" [formField]="form.dueDate"
              [attr.aria-invalid]="form.dueDate().touched() && form.dueDate().invalid()" />
       @if (form.dueDate().touched() && form.dueDate().errors().length) {
         <span class="field-error">{{ form.dueDate().errors()[0].message }}</span>
