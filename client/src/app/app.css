@@ -21,6 +21,11 @@
   min-width: 0;
 }
 
+.account .button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .email {
   color: var(--muted);
   font-size: var(--step--1);
