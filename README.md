@@ -186,7 +186,7 @@ tests/      one test project per src project, plus TestSupport (Testcontainers f
 client/     Angular 22 app (zoneless, signals, Signal Forms, Vitest)
 e2e/        Playwright journey against the running stack
 db/         migrations/ (applied by the app) and init/ (role creation script)
-gateway/    nginx config (routing, rate limit) and Dockerfile
+gateway/    nginx config template (routing, rate limit) and Dockerfile
 ```
 
 ## API

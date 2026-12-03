@@ -65,6 +65,9 @@ services:
   gateway:
     build: ./gateway
     restart: unless-stopped
+    environment:
+      # Allowed origin for the gateway's own 429 response (CORS, as the APIs allow).
+      PUBLIC_HOST: ${PUBLIC_HOST:-localhost}
     depends_on:
       tasks-api:
         condition: service_healthy

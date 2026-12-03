@@ -1,5 +1,16 @@
 # API gateway: the only published entry point for the APIs (host port 3700).
 # CORS is handled by the APIs themselves; nginx passes preflights through.
+# Rendered at container start by the nginx image's envsubst step: only
+# PUBLIC_HOST is substituted (NGINX_ENVSUBST_FILTER), nginx's own $variables stay.
+
+# Origins the APIs allow (same list as Cors__AllowedOrigins in compose), for
+# the one response nginx answers itself: the 429 below. Without the header a
+# browser can't read it and the app reports "Could not reach the server".
+map $http_origin $cors_allow_origin {
+    default                      "";
+    "http://${PUBLIC_HOST}:3737" $http_origin;
+    "http://localhost:4200"      $http_origin;
+}
 
 # Brute-force brake for credential endpoints: 10 requests/minute per client IP,
 # with a burst of 10 (typos, a full e2e run). Excess requests get 429.
@@ -33,6 +44,8 @@ server {
     # ProblemDetails body so the login form can show the title as-is.
     location @too_many_attempts {
         default_type application/problem+json;
+        add_header Access-Control-Allow-Origin $cors_allow_origin always;
+        add_header Vary Origin always;
         return 429 '{"title":"Too many attempts. Wait a minute and try again.","status":429}';
     }
     location ~ ^/api/auth(/|$)      { proxy_pass $auth_api; }
