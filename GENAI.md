@@ -1,8 +1,7 @@
 # GenAI notes
 
-> Skeleton maintained by the AI agent during the build. Sections 1–4 are
-> facts recorded by the agent; sections marked `TODO (author)` are for the
-> human author.
+> Sections 1–4 are facts recorded by the AI agent during the build.
+> Sections 5 and 6 are written by the human author.
 
 ## 1. The prompt
 
@@ -271,12 +270,26 @@ mistakes and near misses while making them:
 
 ## 5. How I validated the AI's output
 
-TODO (author)
+Instead of writing everything from scratch by hand, I used an AI-assisted
+workflow where I stayed in control of the architecture, reviews, and testing:
+
+1. **Reviewing the plan:** Before running any code generation, I read through
+   the whole prompt to make sure nothing from the requirements was missed and
+   the plan made sense.
+2. **Building and reviewing:** I ran the prompt with a developer agent to
+   build out the app. As it committed changes, I reviewed the code to make
+   sure things were clean and working as expected.
+3. **User-perspective testing:** Once the app was up, I used a separate agent
+   to test it from the point of view of a regular end-user. It caught a few
+   bugs and edge cases, which I then had the developer agent fix.
 
 ## 6. What I corrected or improved
 
-TODO (author)
-
-## 7. Lessons learned
-
-TODO (author)
+1. **Drafting the initial spec:** I started by passing the requirements
+   document to an agent to generate a structured prompt/spec for the project.
+2. **Adding technical guidelines:** I updated the prompt to pull in best
+   practices and skills for the specific stack (.NET, Angular, SQL, and TDD)
+   so the generated code wouldn't just be generic boilerplate.
+3. **Adjusting the setup:** I stepped in to specify the exact SQL database
+   engine to use, how the single repo should be structured, and the
+   configuration needed for a live deployment.
