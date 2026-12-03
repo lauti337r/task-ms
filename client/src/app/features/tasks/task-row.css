@@ -24,8 +24,14 @@
 }
 
 .gutter .weekday,
-.gutter .month {
+.gutter .month,
+.gutter .year {
   font-size: var(--step--1);
+}
+
+.gutter .year {
+  margin-top: 0.15rem;
+  font-weight: 600;
 }
 
 .gutter .undated {

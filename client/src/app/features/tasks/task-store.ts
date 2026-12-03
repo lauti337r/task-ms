@@ -73,6 +73,10 @@ export class TaskStore {
     } catch (error) {
       if (error instanceof HttpErrorResponse && error.status === 409) {
         await this.api.get(id).then((latest) => this.replace(latest), () => undefined);
+      } else if (error instanceof HttpErrorResponse && error.status === 404 && onScreen) {
+        // Deleted in another tab: its row (and any open form) goes, so the page says why.
+        this.drop(id);
+        this.notice.set(`"${onScreen.title}" was deleted somewhere else.`);
       }
       throw error;
     }
@@ -86,8 +90,17 @@ export class TaskStore {
     this.items.update((items) => sortLikeServer(items.map((t) => (t.id === task.id ? task : t))));
   }
 
+  /** A 404 means it is already gone (another tab, or a repeated click), which is the goal. */
   async remove(id: string): Promise<void> {
-    await this.api.remove(id);
+    try {
+      await this.api.remove(id);
+    } catch (error) {
+      if (!(error instanceof HttpErrorResponse && error.status === 404)) throw error;
+    }
+    this.drop(id);
+  }
+
+  private drop(id: string): void {
     this.items.update((items) => items.filter((t) => t.id !== id));
   }
 }

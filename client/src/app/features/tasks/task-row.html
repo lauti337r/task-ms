@@ -4,6 +4,9 @@
       <span class="weekday">{{ d.weekday }}</span>
       <span class="day">{{ d.day }}</span>
       <span class="month">{{ d.month }}</span>
+      @if (d.year) {
+        <span class="year">{{ d.year }}</span>
+      }
     } @else {
       <span class="undated">No date</span>
     }

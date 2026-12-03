@@ -25,14 +25,15 @@ export class TasksPage implements OnInit {
     ...TASK_STATUSES.map((status) => ({ value: status, label: STATUS_LABELS[status] })),
   ];
 
-  /** "Overdue since Sun 29 Nov" / "Due today, Wed 2 Dec" / "Due Fri 4 Dec" for the hero. */
+  /** "Overdue since Sun 29 Nov" / "Due today, Wed 2 Dec" / "Due Fri 4 Dec" / "Due Tue 29 Feb 2028" for the hero. */
   protected readonly nextUpDue = computed(() => {
     const dueDate = this.store.nextUp()?.dueDate;
     if (!dueDate) return null;
-    const { weekday, day, month } = dueParts(dueDate, this.today);
+    const { weekday, day, month, year } = dueParts(dueDate, this.today);
     const state = dueState(dueDate, this.today);
     const prefix = state === 'overdue' ? 'Overdue since' : state === 'today' ? 'Due today,' : 'Due';
-    return { text: `${prefix} ${weekday} ${day} ${month}`, late: state === 'overdue' };
+    const date = [weekday, day, month, year].filter(Boolean).join(' ');
+    return { text: `${prefix} ${date}`, late: state === 'overdue' };
   });
 
   async ngOnInit(): Promise<void> {

@@ -21,6 +21,10 @@
     }
   </section>
 
+  @if (store.notice()) {
+    <p class="notice page-notice" role="status">{{ store.notice() }}</p>
+  }
+
   <nav class="filters" aria-label="Filter by status">
     @for (filter of filters; track filter.value) {
       <button type="button" [attr.data-filter]="filter.value" [attr.aria-pressed]="store.filter() === filter.value"

@@ -100,3 +100,7 @@
   border: 1px solid var(--line);
   border-radius: 8px;
 }
+
+.page-notice {
+  margin: 1.5rem 0 0;
+}

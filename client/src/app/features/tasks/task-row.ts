@@ -42,7 +42,8 @@ export class TaskRow implements OnInit {
   }
 
   protected async changeStatus(status: TaskStatus, event: Event): Promise<void> {
-    const ok = await this.run(() => this.store.setStatus(this.task(), status));
+    // A second pick can land before the disabled state renders (report B9).
+    const ok = !this.busy() && (await this.run(() => this.store.setStatus(this.task(), status)));
     if (!ok) {
       // The browser already moved the selection; [checked] won't rewrite an unchanged value.
       const group = (event.target as HTMLElement).closest('[role=radiogroup]');
@@ -51,6 +52,7 @@ export class TaskRow implements OnInit {
   }
 
   protected async confirmDelete(): Promise<void> {
+    if (this.busy()) return;
     await this.run(() => this.store.remove(this.task().id));
   }
 
