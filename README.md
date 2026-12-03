@@ -5,6 +5,8 @@ two ASP.NET Core Web APIs written in raw ADO.NET, PostgreSQL, an Angular 22
 frontend served by an ASP.NET MVC host, and an nginx gateway. The whole
 thing was built test-first.
 
+**Live version:** http://187.77.43.193:3737/ (log in with a demo account below).
+
 > As a busy professional, I want to create an account, log in, and keep a personal list of tasks that I can add, view, edit, complete and delete, so that I always know what I need to do next and nobody else can see or change my tasks.
 
 ## Demo accounts
@@ -34,7 +36,7 @@ docker compose up -d --build
 | `http://localhost:3700/swagger/auth` | Auth API Swagger UI |
 
 On a server, set `PUBLIC_HOST` in `.env` to the server's address. It is the
-only place the host appears: CORS, the frontend's runtime config and the
+only place the host is configured: CORS, the frontend's runtime config and the
 CSP are all built from it.
 
 Only ports **3737** and **3700** are published. `tasks-api`, `auth-api`
