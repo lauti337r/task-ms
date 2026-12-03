@@ -12,7 +12,7 @@ import { Task } from './task.model';
 describe('TaskRow', () => {
   const store = { setStatus: vi.fn(), remove: vi.fn(), create: vi.fn(), update: vi.fn() };
 
-  async function render(task: Task, today = '2026-03-09', savedDraft?: object): Promise<ComponentFixture<TaskRow>> {
+  async function render(task: Task, today = '2026-03-09', savedDraft?: object, attach = false): Promise<ComponentFixture<TaskRow>> {
     Object.values(store).forEach((fn) => fn.mockReset());
     sessionStorage.clear();
     TestBed.configureTestingModule({
@@ -23,6 +23,8 @@ describe('TaskRow', () => {
     });
     if (savedDraft) TestBed.inject(DraftStore).save(task.id, savedDraft);
     const fixture = TestBed.createComponent(TaskRow);
+    // Focus only works on attached elements.
+    if (attach) document.body.appendChild(fixture.nativeElement);
     fixture.componentRef.setInput('task', task);
     fixture.componentRef.setInput('today', today);
     await fixture.whenStable();
@@ -180,6 +182,17 @@ describe('TaskRow', () => {
     await fixture.whenStable();
 
     expect(queryAll(fixture, 'app-task-form')).toHaveLength(1);
+  });
+
+  it('returns focus to Edit when the edit form closes', async () => {
+    const fixture = await render(aTask(), undefined, undefined, true);
+    click(fixture, 'button[data-action=edit]');
+    await fixture.whenStable();
+
+    click(fixture, 'app-task-form button[data-action=cancel]');
+    await fixture.whenStable();
+
+    expect(document.activeElement).toBe(query(fixture, 'button[data-action=edit]'));
   });
 
   it('asks before deleting and deletes on confirm', async () => {
