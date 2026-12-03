@@ -113,7 +113,7 @@ The app must run in Docker from early on, so I can validate each milestone in my
 5. Angular app, building features alongside tests.
 6. Run everything for real in Docker: exercise register/login/CRUD from the frontend on 3737, confirm the UI works at mobile and desktop widths, and pause for my review of the first full implementation before the final pass.
 7. Final pass: review for bugs, simplify, remove dead code, fix every compiler and browser-console warning.
-8. Write README, PRESENTATION.md and GENAI_NOTES.md last, from what actually happened.
+8. Write README, PRESENTATION.md and GENAI.md last, from what actually happened.
 
 Pushing: push to `origin/main` at the end of every milestone (after tests pass), so the remote always holds the TDD commit history and the latest working state. Before every push, check the staged changes for secrets (`.env`, connection strings, JWT keys, tokens); never commit them. No force-pushes and no history rewrites once pushed. When done, report the repo URL.
 
@@ -131,7 +131,7 @@ The result will be presented live to a technical panel (screen share of repo/IDE
 - `DECISIONS.md`: the answers agreed in the planning phase plus every default chosen during the build.
 - `README.md`: user story, architecture explanation and diagram (layers and dependency rule), setup instructions from a clean machine (prerequisites, restore/build/run for both APIs and Angular, test commands, ports, config/secrets), seeded credentials, API endpoint table, design decisions and trade-offs (why no EF/Dapper/Mediator, how TDD was applied), possible future improvements.
 - `PRESENTATION.md` (slide outline + speaker notes): user story, architecture, live demo script (register, login, CRUD, ownership isolation, 401 on anonymous), test strategy and coverage summary, trade-offs.
-- `GENAI_NOTES.md`: a factual skeleton that the human developer will finish. This prompt itself is the GenAI prompt being presented, so do not write another one. Fill in only the facts; leave the judgement sections as headed placeholders marked `TODO (author)`:
+- `GENAI.md`: a factual skeleton that the human developer will finish. This prompt itself is the GenAI prompt being presented, so do not write another one. Fill in only the facts; leave the judgement sections as headed placeholders marked `TODO (author)`:
   1. **The prompt**: a link to `AGENT_PROMPT.md`, plus a short summary of its structure (role, context, constraints, process, acceptance criteria).
   1b. **Skills used**: each skill (built-in or external, with source URL) and where it was applied, plus any proposed and rejected with the reason.
   2. **Sample output**: pointers to representative files (Tasks controller, task service, task repository, one business-rule test, one repository test, the auth flow).
@@ -140,4 +140,4 @@ The result will be presented live to a technical panel (screen share of repo/IDE
   5. `TODO (author)` placeholders: "How I validated the AI's output", "What I corrected or improved", "Lessons learned".
 
 # Definition of done
-All acceptance criteria met; constraints respected (no EF/Dapper/Mediator); business layer has zero references to Infrastructure or Api; tests green; zero compiler warnings; zero browser console warnings or errors during the full demo flow; seeded credentials work; `docker compose up --build` brings up the whole app (frontend on 3737, backend gateway on 3700); app runs end to end from the README instructions alone; README, PRESENTATION.md and GENAI_NOTES.md complete.
+All acceptance criteria met; constraints respected (no EF/Dapper/Mediator); business layer has zero references to Infrastructure or Api; tests green; zero compiler warnings; zero browser console warnings or errors during the full demo flow; seeded credentials work; `docker compose up --build` brings up the whole app (frontend on 3737, backend gateway on 3700); app runs end to end from the README instructions alone; README, PRESENTATION.md and GENAI.md complete.

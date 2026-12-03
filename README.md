@@ -313,10 +313,10 @@ The full list, including the defaults chosen during the build, is in
 
 - **Skills:** three reviewed third-party agent skills guided the work.
   See [`.claude/skills/README.md`](.claude/skills/README.md) and
-  [`GENAI_NOTES.md`](GENAI_NOTES.md).
+  [`GENAI.md`](GENAI.md).
 - **GenAI:** the whole build was done with an AI coding agent driven by
   [`AGENT_PROMPT.md`](AGENT_PROMPT.md). The agent's own mistakes are
-  logged in [`GENAI_NOTES.md`](GENAI_NOTES.md).
+  logged in [`GENAI.md`](GENAI.md).
 
 ## Changes after user testing
 

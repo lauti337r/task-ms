@@ -150,7 +150,7 @@ Follow the script below. It's the core of the talk.
   AI coding agent through planning, TDD, Docker and review.
 - Three third-party skills were reviewed line by line before use; others
   were rejected with reasons.
-- [`GENAI_NOTES.md`](GENAI_NOTES.md) has an honest build log of the
+- [`GENAI.md`](GENAI.md) has an honest build log of the
   agent's own mistakes and how each was caught.
 
 **Notes:**
