@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
-import { FormField, form, maxLength, required, submit, validate } from '@angular/forms/signals';
+import { FormField, form, submit, validate } from '@angular/forms/signals';
 import { todayIso } from '../../shared/due-date';
 import { fieldErrors, otherErrors } from '../../shared/problem-details';
 import { DraftStore, NEW_TASK } from './draft-store';
@@ -51,12 +51,22 @@ export class TaskForm {
     source: this.target,
     computation: () => untracked(() => this.savedDraft() ?? fromTask(this.task())),
   });
+  protected readonly descriptionMax = DESCRIPTION_MAX_LENGTH;
+  protected readonly descriptionLength = computed(() => this.model().description.trim().length);
+
   protected readonly form = form(this.model, (path) => {
-    required(path.title, { message: 'Give the task a title.' });
-    validate(path.title, ({ value }) =>
-      value().trim().length > TITLE_MAX_LENGTH ? { kind: 'maxLength', message: `Use at most ${TITLE_MAX_LENGTH} characters.` } : undefined,
+    // Custom checks rather than required()/maxLength(): required() accepts spaces (B6) and
+    // maxLength() adds a native maxlength that silently cuts off pasted text (B8).
+    validate(path.title, ({ value }) => {
+      const length = value().trim().length;
+      if (length === 0) return { kind: 'required', message: 'Give the task a title.' };
+      return length > TITLE_MAX_LENGTH ? { kind: 'maxLength', message: `Use at most ${TITLE_MAX_LENGTH} characters.` } : undefined;
+    });
+    validate(path.description, ({ value }) =>
+      value().trim().length > DESCRIPTION_MAX_LENGTH
+        ? { kind: 'maxLength', message: `Use at most ${DESCRIPTION_MAX_LENGTH} characters.` }
+        : undefined,
     );
-    maxLength(path.description, DESCRIPTION_MAX_LENGTH, { message: `Use at most ${DESCRIPTION_MAX_LENGTH} characters.` });
     // Past dates are only refused when they are new: an overdue task stays editable (D8).
     validate(path.dueDate, ({ value }) =>
       value() && value() !== (this.task()?.dueDate ?? '') && value() < todayIso()

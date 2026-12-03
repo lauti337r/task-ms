@@ -18,6 +18,9 @@
     <span class="field-label">Description <span class="optional">optional</span></span>
     <textarea data-field="description" rows="3" [formField]="form.description"
               [attr.aria-invalid]="form.description().touched() && form.description().invalid()"></textarea>
+    <span class="counter" [class.over]="descriptionLength() > descriptionMax">
+      {{ descriptionLength() }} / {{ descriptionMax }}
+    </span>
     @if (form.description().touched() && form.description().errors().length) {
       <span class="field-error">{{ form.description().errors()[0].message }}</span>
     } @else if (serverErrors()['description']) {
