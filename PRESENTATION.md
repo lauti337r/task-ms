@@ -80,15 +80,15 @@ Follow the script below. It's the core of the talk.
 
 | Layer | How | Count |
 |---|---|---|
-| Domain | Pure unit tests of the field rules | 45 |
-| Application | Services with NSubstitute fakes and `FakeTimeProvider` (time-zone edge cases) | 29 |
-| Infrastructure | Repositories, migrator, roles and seeder against **real PostgreSQL** (Testcontainers); hasher; JWT | 55 |
-| APIs | Controller unit tests, plus in-process HTTP tests (`WebApplicationFactory`) against Testcontainers, plus an end-to-end test across both APIs | 48 |
+| Domain | Pure unit tests of the field rules | 48 |
+| Application | Services with NSubstitute fakes and `FakeTimeProvider` (time-zone edge cases, stale updates) | 33 |
+| Infrastructure | Repositories, migrator, roles and seeder against **real PostgreSQL** (Testcontainers); hasher; JWT | 56 |
+| APIs | Controller unit tests, plus in-process HTTP tests (`WebApplicationFactory`) against Testcontainers, plus an end-to-end test across both APIs | 50 |
 | Web host | Config endpoint, security headers, caching | 13 |
-| Angular | Vitest specs for stores, guards, interceptor and components | 88 |
-| Browser | Playwright journey, desktop and mobile, fails on any console warning | 4 |
+| Angular | Vitest specs for stores, guards, interceptor and components | 143 |
+| Browser | Playwright journeys (desktop and mobile; expired session and two tabs on desktop), fail on any console warning | 5 |
 
-- Coverage: backend 99.9% of lines (726/727), client 97.9%.
+- Coverage: backend 99.9% of lines (738/739), client 98.9%.
 
 **Notes:**
 
@@ -128,13 +128,19 @@ Follow the script below. It's the core of the talk.
   against a real database.
 - **Client-side filter:** kept to the specified contract. Fine for
   personal lists.
+- **Optimistic concurrency:** a PUT carries the `updatedAt` it last saw;
+  a stale one gets 409 instead of silently undoing another tab.
 - **Next steps:** httpOnly cookie sessions, refresh tokens, TLS at the
   gateway, CI, pagination, password reset.
 
 **Notes:**
 
-- Mention the known limitation listed in the README (the overdue marker
-  doesn't roll over at midnight without a reload). Be honest about it.
+- Mention the known limitations listed in the README: the overdue marker
+  doesn't roll over at midnight without a reload, and "today" is judged in
+  one server time zone. Be honest about them.
+- Mention the user test: a tester reported ten bugs against the live
+  demo, and each fix started as a failing test (README, "Changes after
+  user testing").
 
 ---
 
@@ -189,8 +195,9 @@ Open two windows: a browser at `http://HOST:3737` and a terminal.
      date." (the server rule is enforced as well).
    - **Read:** click the title to expand the description.
    - **Update:** Edit → change the title → Save changes.
-   - **Complete:** tick the checkbox. Status becomes Done and the title is
-     struck through. Filter by Done to show the counts.
+   - **Complete:** pick Done in the task's status selector. The title is
+     struck through. Pick In progress to show it goes straight back.
+     Filter by Done to show the counts; the URL becomes `?status=Done`.
    - **Delete:** Delete → "Delete this task?" → Delete.
 
 4. **Log out, then log in as the demo user** (`demo@tasktracker.dev` /
@@ -213,12 +220,17 @@ Open two windows: a browser at `http://HOST:3737` and a terminal.
    - It returns 404, not 403, so it doesn't even confirm the task exists.
    - Log in as `other@` in the browser: three different tasks.
 
-6. **Mobile.** Open browser dev tools and switch to a phone size. The
+6. **Two tabs (optional).** Open the list in a second tab. Mark a task
+   Done in the first, then rename it in the second without reloading:
+   "This task was changed somewhere else." appears with the latest copy,
+   and saving again keeps Done.
+
+7. **Mobile.** Open browser dev tools and switch to a phone size. The
    date gutter, actions and forms reflow, and nothing scrolls sideways.
 
-7. **Swagger (optional).** Open `http://HOST:3700/swagger/tasks`, click
+8. **Swagger (optional).** Open `http://HOST:3700/swagger/tasks`, click
    Authorize, paste `$DEMO`, and try GET `/api/tasks`.
 
-8. **Clean console.** Keep the browser console open during the whole
-   demo: no warnings or errors. The single wrong-password 401 line is the
-   expected 4xx (D23).
+9. **Clean console.** Keep the browser console open during the whole
+   demo: no warnings or errors. The wrong-password 401 and the two-tab 409
+   lines are expected 4xx (D23).

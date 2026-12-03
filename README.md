@@ -103,20 +103,22 @@ pending migrations on startup.
 
 | Command | What runs |
 |---|---|
-| `dotnet test` | 190 tests: domain rules, application services (NSubstitute), repositories and migrations against real PostgreSQL (Testcontainers, so Docker must be running), controllers, both APIs in-process (`WebApplicationFactory`), a register→CRUD→delete end-to-end test, and the web host |
+| `dotnet test` | 200 tests: domain rules, application services (NSubstitute), repositories and migrations against real PostgreSQL (Testcontainers, so Docker must be running), controllers, both APIs in-process (`WebApplicationFactory`), a register→CRUD→delete end-to-end test, and the web host |
 | `dotnet test --coverage --coverage-output-format cobertura` | Same, with coverage. Reports go to `TestResults/` |
-| `cd client && npx ng test --watch=false` | 88 Angular specs (Vitest) |
+| `cd client && npx ng test --watch=false` | 143 Angular specs (Vitest) |
 | `cd client && npx ng test --watch=false --coverage` | Same, with coverage |
-| `cd e2e && npm ci && npx playwright install chromium && npx playwright test` | Headless browser journey against the running stack, desktop and mobile. Fails on any console warning or error |
+| `cd e2e && npm ci && npx playwright install chromium && npx playwright test` | Headless browser journeys against the running stack: create, edit, complete and delete at desktop and mobile sizes, plus an expired session while saving and two tabs editing one task. Fails on any console warning or error |
 
 The e2e suite targets `http://$PUBLIC_HOST:3737` (read from `.env`), or
-`BASE_URL` if set. It deletes the tasks it created when it finishes.
+`BASE_URL` if set. It deletes the tasks it created when it finishes. A run
+makes 5 logins and the gateway allows 10 a minute per IP, so wait a minute
+between runs.
 
 **Coverage at the end of the build:**
 
-- Backend: 726 of 727 lines (99.9%) across Domain, Application,
+- Backend: 738 of 739 lines (99.9%) across Domain, Application,
   Infrastructure, both APIs and Web.
-- Client: 97.9% of lines.
+- Client: 98.9% of lines.
 - Every assembly is at 100% except Infrastructure, which has one
   uncovered line.
 
@@ -204,7 +206,7 @@ field (`errors.title`, `errors.dueDate`, …).
 | GET | `/api/tasks` | Bearer | 200 `[task]`, soonest due first, undated last | 401 |
 | GET | `/api/tasks/{id}` | Bearer | 200 `task` | 401, 404 (missing, not yours, or not a GUID) |
 | POST | `/api/tasks` | Bearer | 201 `task` + `Location` | 400, 401 |
-| PUT | `/api/tasks/{id}` | Bearer | 200 `task` | 400, 401, 404 |
+| PUT | `/api/tasks/{id}` | Bearer | 200 `task` | 400, 401, 404, 409 changed since the `updatedAt` sent |
 | DELETE | `/api/tasks/{id}` | Bearer | 204 | 401, 404 |
 | GET | `/health` | – | 200 (each API, internal) | – |
 
@@ -215,11 +217,20 @@ field (`errors.title`, `errors.dueDate`, …).
   "title": "string, required, ≤ 100 chars after trimming",
   "description": "string or null, ≤ 500",
   "status": "Todo | InProgress | Done",
-  "dueDate": "yyyy-MM-dd or null"
+  "dueDate": "yyyy-MM-dd or null",
+  "updatedAt": "PUT only, optional: the task's updatedAt as last seen"
 }
 ```
 
 - On create, `status` defaults to `Todo`. On update it is required.
+- **Lost updates:** a PUT that sends `updatedAt` is refused with 409
+  (`errors.updatedAt`) if the task has changed since, so a stale second
+  tab can't silently undo the first. The `UPDATE` also requires
+  `updated_at` to still equal what the service just read, which catches a
+  change landing between the read and the write. Timestamps are rounded
+  to microseconds (PostgreSQL's precision) so a response's `updatedAt`
+  can be sent back as is. Without `updatedAt` the old last-write-wins
+  behaviour applies; the Angular client always sends it.
 - A due date may not be in the past on create. On update, a past date is
   rejected only if it changed, so an overdue task stays editable (D8).
 - Another user's task returns 404, not 403, so the response doesn't reveal
@@ -227,6 +238,8 @@ field (`errors.title`, `errors.dueDate`, …).
 
 ## Security notes
 
+- **Password rule:** at least 8 characters not counting spaces, with at
+  least one letter and one digit. Spaces are allowed (passphrases).
 - **Passwords:** PBKDF2-HMAC-SHA256 with 600,000 iterations, a random
   salt and a fixed-time comparison. Logging in with an unknown email
   costs the same as a wrong password, so response time doesn't reveal
@@ -240,7 +253,10 @@ field (`errors.title`, `errors.dueDate`, …).
 - **SQL** is hand-written and always parameterised. A repository test
   sends a SQL-injection string and checks it is treated as data.
 - **The gateway rate-limits** login and register: 10 requests per minute
-  per IP, burst 10, then 429.
+  per IP, burst 10, then 429 "Too many attempts. Wait a minute and try
+  again." nginx adds the CORS header to that 429 for the same allowed
+  origins (its config is a template rendered with `PUBLIC_HOST`), so the
+  login form can show it.
 - **The web host sends** a strict CSP (`script-src 'self'`; `connect-src`
   limited to the API origin), `nosniff`, `no-referrer` and `DENY` framing.
 - **No secrets in git.** Every secret comes from `.env`, and compose
@@ -277,7 +293,7 @@ The full list, including the defaults chosen during the build, is in
 - Each red commit includes the smallest compiling stub (a member that
   throws `NotImplementedException`), so every commit builds and each red
   test fails on missing behaviour, not on a compile error (D29).
-- The history has 32 `test` commits and 19 `feat` commits. For example,
+- The history has 44 `test` commits, 27 `feat` and 14 `fix`. For example,
   `820d207` → `870984a` covers the task field rules, and `7c57a5d` →
   `dccad62` covers the task service.
 - Review findings were fixed the same way: a red commit, then the fix.
@@ -302,13 +318,41 @@ The full list, including the defaults chosen during the build, is in
   [`AGENT_PROMPT.md`](AGENT_PROMPT.md). The agent's own mistakes are
   logged in [`GENAI_NOTES.md`](GENAI_NOTES.md).
 
+## Changes after user testing
+
+An end user tested the live demo and reported ten bugs (B1–B10) and some
+usability issues. Each fix started as a failing test.
+
+| Report | Fix |
+|---|---|
+| B1 draft lost when the session expires | The task being saved is kept in `sessionStorage` (per user) and restored, with a notice, after logging in again. A banner warns five minutes before the session ends |
+| B2 a second tab silently undoes the first | Optimistic concurrency on PUT (`updatedAt`, 409). The client then shows the latest copy and keeps what you typed |
+| B3 unticking always went to To do; usability 10, status in two places | A three-way status selector on each task replaces the checkbox and the forms' Status dropdown |
+| B4 no year on far dates | The year is shown when it isn't the current one |
+| B5 raw "Not found." for a task deleted elsewhere | The task leaves the list and the page says "… was deleted somewhere else."; a delete that gets 404 counts as done |
+| B6 spaces-only title reached the server | Checked in the form |
+| B7 malformed email at login | Checked in the form, like sign-up |
+| B8 long descriptions silently cut off | No native `maxlength`; a counter and a validation message instead |
+| B9 double clicks sent two requests | Ignored in code while a request is in flight |
+| B10 `"        1a"` accepted | Spaces don't count towards the 8 characters |
+| Usability | Focus moves to Title when a form opens and back to its button when it closes; Escape closes; past days are greyed out in the date picker; a new task is highlighted (and the filter switches to All if it would hide it); the filter is kept in the URL (`?status=Done`); "Log out" no longer wraps on phones |
+| Found while testing the fixes | The gateway's 429 had no CORS header, so the browser showed "Could not reach the server" instead of "Too many attempts" |
+
 ## Known limitations and future improvements
 
 - **Day rollover:** if the tasks page stays open past midnight, the
   overdue and "today" markers update only on the next reload or
   navigation.
-- **Sessions:** no refresh tokens. The session ends after 60 minutes and
-  the app sends you to the login page.
+- **Sessions:** no refresh tokens. The session ends after 60 minutes.
+  The app warns five minutes before, and a task being saved when it ends
+  is kept and restored after logging in again, but a form you haven't
+  submitted yet is not saved.
+- **One server time zone:** "a due date in the past" is judged in `TZ`
+  from `.env` (the live demo uses UTC−5). Users far from that zone can
+  find "today" refused, or yesterday accepted, near midnight. A fix
+  would accept any date that is still today somewhere on Earth.
+- **Unknown URLs** redirect to the task list without a "page not found"
+  message, and a delete has no undo.
 - **Not built:**
   - pagination or server-side filtering (fine for personal lists);
   - TLS;

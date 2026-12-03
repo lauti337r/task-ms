@@ -209,12 +209,51 @@ the fix, with the commit reference. Nothing here is invented.
     gave 29/55/48, and I corrected them before committing. The README
     said 191 tests; the real number was 190.
 
+### After the user test report
+
+A tester used the live demo and reported ten bugs. The fixes are listed
+in the README ("Changes after user testing"). These are the agent's own
+mistakes and near misses while making them:
+
+22. **A spec passed for the wrong reason.** The test that "the edit form
+    keeps what you typed when a newer copy arrives" passed before any
+    fix. I didn't trust an unexpected pass and printed the form's model:
+    it had been reset to the new copy, and only the input element still
+    showed the old text. The spec now checks the body that gets sent and
+    failed as it should (`2abb3e2` red, `738f136` green).
+23. **The version check would have conflicted on every second save.**
+    .NET timestamps carry 100 ns ticks and PostgreSQL stores
+    microseconds, so the `updatedAt` in a response never equalled the
+    stored one. A unit test written with the B2 red caught it before any
+    code shipped; timestamps are now rounded to microseconds, and an API
+    test sends each response's `updatedAt` back to prove the round trip
+    (`647b463`).
+24. **The B2 fix alone left a gap.** After a 409 the edit form still held
+    the old status, so saving again would undo the other tab's change. I
+    moved the status selector forward in the plan: forms no longer edit
+    status, and an edit sends the task's current one.
+25. **I wrote an untested branch during a green step.** Clearing the
+    draft after a non-401 failure went in with the B1 wiring, without a
+    test. I took it out, committed green without it, then added it back
+    through its own red/green (`f05d6a9` → `74702a0`).
+26. **My rate-limit response was never readable in a browser.** Entry 15
+    added the 429 and I checked it only with curl. Extending the e2e
+    suite showed the login form saying "Could not reach the server": the
+    429 is answered by nginx itself and had no CORS header. nginx now adds
+    it for the allowed origins (`b4e2b7e`). Lesson: check a
+    browser-facing change in a browser.
+27. **The rate limit broke the e2e suite again.** The new scenarios added
+    logins. One API login per worker is now shared by the scenarios that
+    don't test the login form, and form logins run on desktop only: 5
+    logins per run. Two runs inside a minute can still hit the limit, so
+    the README says to wait a minute.
+
 ## 4. Edge cases, auth and validation
 
 | Case | Handled in | Proven by |
 |---|---|---|
-| Empty or whitespace title | `TaskRules.CheckTitle`; `[Required]` on the request | `TaskRulesTests.CheckTitle_WhenMissing_ReturnsError`, `TasksApiTests.CreateTask_WithoutTitle_Returns400ProblemWithTitleError` |
-| Oversized title or description | `TaskRules.CheckTitle`/`CheckDescription` (100/500 after trimming); `[MaxLength]` | `TaskRulesTests.CheckTitle_OverMaxLength_ReturnsError`, `CheckDescription_OverMaxLength_ReturnsError`, `TasksApiTests.CreateTask_WithOversizedTitle_Returns400` |
+| Empty or whitespace title | `TaskRules.CheckTitle`; `[Required]` on the request; the form checks the trimmed value (B6) | `TaskRulesTests.CheckTitle_WhenMissing_ReturnsError`, `TasksApiTests.CreateTask_WithoutTitle_Returns400ProblemWithTitleError`, `task-form.spec.ts` ("treats a title of only spaces as missing") |
+| Oversized title or description | `TaskRules.CheckTitle`/`CheckDescription` (100/500 after trimming); `[MaxLength]`; the form shows a counter and never truncates (B8) | `TaskRulesTests.CheckTitle_OverMaxLength_ReturnsError`, `CheckDescription_OverMaxLength_ReturnsError`, `TasksApiTests.CreateTask_WithOversizedTitle_Returns400` |
 | Due date in the past | `TaskRules.CheckDueDate`, with today from `TimeProvider` in the server's zone; on update only if the date changed | `TaskServiceTests.UpdateAsync_ChangingDueDateToThePast_ReturnsInvalid`, `CreateAsync_DueToday_UsesServerTimeZoneNotUtc`, `UpdateAsync_KeepingAnOverdueDueDate_IsAllowed`, `TasksApiTests.CreateTask_WithPastDueDate_Returns400` |
 | Invalid status | `JsonStringEnumConverter(allowIntegerValues: false)`; `TaskRules.CheckStatus`; DB `CHECK` | `TasksApiTests.CreateTask_WithUnknownStatus_Returns400` ("Bogus", 1, "InProgress, Done"), `TaskRulesTests.CheckStatus_AllowsOnlyTheThreeStatuses`, `SchemaMigratorTests.Schema_RejectsUnknownStatus` |
 | Duplicate email (any case) | Unique index on `lower(email)`; `UserRepository.AddAsync` uses `ON CONFLICT DO NOTHING` → 409 | `AuthApiTests.Register_SameEmailDifferentCase_Returns409`, `AuthServiceTests.RegisterAsync_WhenEmailAlreadyTaken_ReturnsConflict` |
@@ -225,7 +264,10 @@ the fix, with the commit reference. Nothing here is invented.
 | Expired token | `ValidateLifetime` with 30 s skew; the client's interceptor logs out on 401 | `JwtTokenServiceTests.Validation_RejectsExpiredToken`, `auth-interceptor.spec.ts`, `auth-guard.spec.ts` (clears the expired session) |
 | Malformed GUID | `{id:guid}` route constraint → 404 | `TasksApiTests.TaskEndpoints_WithMalformedId_Return404` (GET, PUT, DELETE) |
 | SQL injection attempt | Parameterised SQL only; the app DB role can't run DDL | `UserRepositoryTests.GetByEmailAsync_WithSqlInjectionAttempt_TreatsItAsData`, `DatabaseRolesTests` (app role denied CREATE, DROP, ALTER, TRUNCATE) |
-| Brute-force login | nginx `limit_req` on login and register → 429 ProblemDetails | Checked manually with curl at the original burst of 5 (6 passed, then 429) and in the container after raising it to 10; not covered by an automated test |
+| Brute-force login | nginx `limit_req` on login and register → 429 ProblemDetails, with CORS for the allowed origins | Checked manually: curl (401 ×11, then 429 with `Access-Control-Allow-Origin` for the app origin and none for another) and a browser login while limited ("Too many attempts…"); not covered by an automated test |
+| Weak password (`"        1a"`) | `UserRules.CheckPassword` counts only non-space characters (B10); the sign-up form mirrors it | `UserRulesTests.CheckPassword_WhenPolicyNotMet_ReturnsError`, `register.spec.ts` |
+| Stale update from a second tab | Optional `updatedAt` on PUT → 409; `UPDATE … AND updated_at = @expected_updated_at` | `TaskServiceTests.UpdateAsync_WithStaleUpdatedAt_ReturnsConflictAndSavesNothing`, `UpdateAsync_WhenChangedBetweenReadAndWrite_ReturnsConflict`, `TaskRepositoryTests.UpdateAsync_WhenTaskChangedSinceItWasRead_ReturnsFalseAndKeepsTheOtherChange`, `TasksApiTests.UpdateTask_FromAStaleCopy_Returns409AndKeepsTheOtherChange`, e2e "two tabs" |
+| Task deleted in another tab | 404 on save drops it from the list with a page notice; DELETE 404 counts as done (B5) | `task-store.spec.ts` |
 
 ## 5. How I validated the AI's output
 
