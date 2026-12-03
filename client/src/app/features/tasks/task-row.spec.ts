@@ -37,6 +37,18 @@ describe('TaskRow', () => {
     expect(query(fixture, '.gutter').textContent).toContain('12');
   });
 
+  it('shows the year in the gutter for a date in another year', async () => {
+    const fixture = await render(aTask({ dueDate: '2028-02-29' }), '2026-12-02');
+
+    expect(query(fixture, '.gutter').textContent).toContain('2028');
+  });
+
+  it('leaves the year out for a date this year', async () => {
+    const fixture = await render(aTask({ dueDate: '2026-12-31' }), '2026-12-02');
+
+    expect(query(fixture, '.gutter').textContent).not.toContain('2026');
+  });
+
   it('marks an overdue open task', async () => {
     const fixture = await render(aTask({ dueDate: '2026-03-01' }));
 
@@ -121,6 +133,34 @@ describe('TaskRow', () => {
     await fixture.whenStable();
 
     expect(queryAll(fixture, '.status-switch input').every((input) => (input as HTMLInputElement).disabled)).toBe(true);
+  });
+
+  // ---- Double clicks (report B9) ----
+
+  it('sends one delete however fast the confirm button is clicked', async () => {
+    const fixture = await render(aTask());
+    store.remove.mockResolvedValue(undefined);
+    click(fixture, 'button[data-action=delete]');
+    await fixture.whenStable();
+
+    // Both clicks land before Angular renders the disabled state.
+    const confirm = query<HTMLButtonElement>(fixture, 'button[data-action=confirm-delete]');
+    confirm.click();
+    confirm.click();
+    await fixture.whenStable();
+
+    expect(store.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends one status change however fast the options are clicked', async () => {
+    const fixture = await render(aTask());
+    store.setStatus.mockReturnValue(new Promise(() => undefined));
+
+    click(fixture, option('Done'));
+    click(fixture, option('InProgress'));
+    await fixture.whenStable();
+
+    expect(store.setStatus).toHaveBeenCalledTimes(1);
   });
 
   it('expands to show the description', async () => {

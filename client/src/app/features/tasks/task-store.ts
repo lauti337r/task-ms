@@ -18,6 +18,8 @@ export class TaskStore {
   readonly tasks = this.items.asReadonly();
   readonly loading = signal(false);
   readonly filter = signal<StatusFilter>('All');
+  /** Something the user should know that no form can show, e.g. a task deleted elsewhere. */
+  readonly notice = signal('');
 
   readonly visible = computed(() => {
     const filter = this.filter();

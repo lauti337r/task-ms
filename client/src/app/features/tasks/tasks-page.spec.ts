@@ -4,6 +4,7 @@ import { click, query, queryAll, text } from '../../../testing/dom';
 import { AuthStore } from '../../core/auth-store';
 import { DraftStore, NEW_TASK } from './draft-store';
 import { TaskApi } from './task-api';
+import { TaskStore } from './task-store';
 import { TasksPage } from './tasks-page';
 import { aTask } from './testing';
 
@@ -37,6 +38,21 @@ describe('TasksPage', () => {
     const fixture = await render();
 
     expect(queryAll(fixture, '.next-up')[0].textContent).toContain('Prepare report');
+  });
+
+  it('shows the year of a next-up date outside this year', async () => {
+    const fixture = await render();
+
+    expect(query(fixture, '.next-when').textContent).toContain('Due Fri 2 Jan 2099');
+  });
+
+  it('shows store notices, such as a task deleted elsewhere', async () => {
+    const fixture = await render();
+
+    TestBed.inject(TaskStore).notice.set('"Pay bill" was deleted somewhere else.');
+    await fixture.whenStable();
+
+    expect(query(fixture, '.page-notice').textContent).toContain('"Pay bill" was deleted somewhere else.');
   });
 
   it('shows a count on every filter', async () => {

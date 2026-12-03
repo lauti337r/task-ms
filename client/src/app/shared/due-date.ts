@@ -19,12 +19,13 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /** Pieces for the date gutter. Parsed as UTC so the browser's zone can't shift the day. */
-export function dueParts(dueDate: string): { day: string; month: string; weekday: string } {
+export function dueParts(dueDate: string, _today: string): { day: string; month: string; weekday: string; year: string | null } {
   const date = new Date(`${dueDate}T00:00:00Z`);
   return {
     day: String(date.getUTCDate()),
     month: MONTHS[date.getUTCMonth()],
     weekday: WEEKDAYS[date.getUTCDay()],
+    year: null,
   };
 }
 

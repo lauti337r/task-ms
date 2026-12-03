@@ -33,7 +33,7 @@ export class TaskRow implements OnInit {
   protected readonly overdue = computed(() => this.due() === 'overdue');
   protected readonly date = computed(() => {
     const dueDate = this.task().dueDate;
-    return dueDate ? dueParts(dueDate) : null;
+    return dueDate ? dueParts(dueDate, this.today()) : null;
   });
 
   ngOnInit(): void {

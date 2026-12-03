@@ -17,6 +17,13 @@ describe('due-date helpers', () => {
   });
 
   it('dueParts splits a date for the gutter without time-zone drift', () => {
-    expect(dueParts('2026-12-04')).toEqual({ day: '4', month: 'Dec', weekday: 'Fri' });
+    expect(dueParts('2026-12-04', '2026-12-02')).toEqual({ day: '4', month: 'Dec', weekday: 'Fri', year: null });
+  });
+
+  it('dueParts adds the year only for a date outside the current year', () => {
+    // Report B4: "Fri 31 Dec" could be this year or any other.
+    expect(dueParts('2028-02-29', '2026-12-02').year).toBe('2028');
+    expect(dueParts('2025-12-31', '2026-01-01').year).toBe('2025');
+    expect(dueParts('2026-01-01', '2026-12-31').year).toBeNull();
   });
 });

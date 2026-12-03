@@ -125,6 +125,26 @@ describe('TaskStore', () => {
     await expect(store.update('a', { title: 'Mine', description: null, status: 'Todo', dueDate: null })).rejects.toBe(conflict);
   });
 
+  // ---- Deleted elsewhere (report B5) ----
+
+  it('drops a task that was deleted elsewhere when saving it, and says so', async () => {
+    const notFound = new HttpErrorResponse({ status: 404, error: { title: 'Not found.' } });
+    api.update.mockRejectedValue(notFound);
+
+    await expect(store.update('a', { title: 'Task a', description: null, status: 'Done', dueDate: null })).rejects.toBe(notFound);
+
+    expect(store.tasks().map((t) => t.id)).not.toContain('a');
+    expect(store.notice()).toBe('"Task a" was deleted somewhere else.');
+  });
+
+  it('treats deleting an already deleted task as done', async () => {
+    api.remove.mockRejectedValue(new HttpErrorResponse({ status: 404 }));
+
+    await store.remove('a');
+
+    expect(store.tasks().map((t) => t.id)).not.toContain('a');
+  });
+
   it('remove drops the task', async () => {
     api.remove.mockResolvedValue(undefined);
 

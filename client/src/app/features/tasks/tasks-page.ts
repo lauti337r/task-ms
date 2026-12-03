@@ -29,7 +29,7 @@ export class TasksPage implements OnInit {
   protected readonly nextUpDue = computed(() => {
     const dueDate = this.store.nextUp()?.dueDate;
     if (!dueDate) return null;
-    const { weekday, day, month } = dueParts(dueDate);
+    const { weekday, day, month } = dueParts(dueDate, this.today);
     const state = dueState(dueDate, this.today);
     const prefix = state === 'overdue' ? 'Overdue since' : state === 'today' ? 'Due today,' : 'Due';
     return { text: `${prefix} ${weekday} ${day} ${month}`, late: state === 'overdue' };
